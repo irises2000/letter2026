@@ -17,7 +17,7 @@ const MANE_ROOT_JITTER = 10;
 /* =========================
    배경 말 이미지 설정
 ========================= */
-const HORSE_BG_SRC = "./redhorse11.png";
+const HORSE_BG_SRC = "./redhorse22.png";
 const horseBgImage = new Image();
 horseBgImage.src = HORSE_BG_SRC;
 let horseBgLoaded = false;
@@ -681,9 +681,9 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.05, "rgb(255, 186, 197)");
-    gradient.addColorStop(0.5, "rgb(160, 0, 0)");
-    gradient.addColorStop(1, "rgb(219, 0, 18)");
+    gradient.addColorStop(0.04, "rgb(255, 186, 197)");
+    gradient.addColorStop(0.5, "rgb(160, 0, 37)");
+    gradient.addColorStop(1, "rgb(127, 0, 36)");
 
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 1.7;
