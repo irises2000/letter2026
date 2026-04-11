@@ -611,7 +611,7 @@ class ManeStrand {
       }
     }
 
-    this.touchStrength *= 0.98;
+    this.touchStrength *= 0.99;
     if (this.touchStrength < 0.01) {
       this.touched = false;
     }
