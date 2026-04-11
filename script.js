@@ -99,7 +99,7 @@ const RIBBON_CAPTURE_RADIUS = 30;
 const RIBBON_TOGGLE_RADIUS = 12;
 const RIBBON_SNAP_STRENGTH = 0.97;
 const BEAD_RADIUS = 8;
-const MAX_BIND_COUNT = 10;
+const MAX_BIND_COUNT = 15;
 
 /* =========================
    사운드 설정
@@ -777,29 +777,41 @@ function createRibbon(x, y) {
   const candidateBindings = [];
 
   manes.forEach((mane) => {
-    let bestIndex = -1;
-    let bestDist = Infinity;
+    // 갈기의 "뿌리" 기준으로 이 리본과 얼마나 가까운지 본다.
+    const root = mane.points[0];
+    const rootDistY = Math.abs(root.baseY - y);
 
-    for (let i = 1; i < mane.points.length; i++) {
-      if (mane.isSegmentBound(i)) continue;
+    // 리본 y 주변에 있는 갈기만 후보로 통과
+    if (rootDistY > RIBBON_CAPTURE_RADIUS) return;
 
-      const dx = x - mane.points[i].x;
-      const dy = y - mane.points[i].y;
-      const dist = Math.hypot(dx, dy);
+    // 이 갈기에서 리본 x 위치에 가장 자연스럽게 대응되는 segment index 계산
+    const dxFromRoot = x - root.baseX;
+    const estimatedIndex = Math.round(dxFromRoot / mane.segmentLength);
 
-      if (dist < RIBBON_CAPTURE_RADIUS && dist < bestDist) {
-        bestDist = dist;
-        bestIndex = i;
-      }
-    }
+    // 1 ~ last segment 범위로 clamp
+    const segmentIndex = Math.max(
+      1,
+      Math.min(mane.points.length - 1, estimatedIndex),
+    );
 
-    if (bestIndex !== -1) {
-      candidateBindings.push({
-        mane,
-        segmentIndex: bestIndex,
-        dist: bestDist,
-      });
-    }
+    // 이미 다른 리본에 묶인 세그먼트면 제외
+    if (mane.isSegmentBound(segmentIndex)) return;
+
+    // 현재 실제 점과의 거리도 확인해서 너무 멀면 제외
+    const point = mane.points[segmentIndex];
+    const pointDist = Math.hypot(point.x - x, point.y - y);
+
+    // x 방향으로 너무 안 맞는 것도 제외
+    const xDist = Math.abs(point.baseX - x);
+
+    if (pointDist > RIBBON_CAPTURE_RADIUS * 1.8) return;
+    if (xDist > mane.segmentLength * 1.6) return;
+
+    candidateBindings.push({
+      mane,
+      segmentIndex,
+      dist: rootDistY + pointDist * 0.35,
+    });
   });
 
   if (candidateBindings.length === 0) return;
