@@ -155,13 +155,12 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
    포인터 힘
 ========================= */
 const POINTER_INFLUENCE_RADIUS = 90;
-const POINTER_FORCE_MULTIPLIER = 30;
+const POINTER_FORCE_MULTIPLIER = 22;
 
-// 추가
-const POINTER_SEGMENT_PULL_RADIUS = 60;
+const POINTER_SEGMENT_PULL_RADIUS = 42;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
-const POINTER_MAX_AFFECTED_SEGMENTS = 4;
+const POINTER_MAX_AFFECTED_SEGMENTS = 2;
 
 /* =========================
    바람 설정
@@ -422,7 +421,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 1.5;
+  const spacing = 2.4;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
@@ -519,8 +518,6 @@ class ManeStrand {
 
     this.windPhase += this.windSpeed;
 
-    // 눌린 지점과 가장 가까운 "세그먼트 위치"를 찾고
-    // 그 주변 세그먼트 몇 개만 짧게 끌어당김
     if (mouseDown) {
       let closestSegmentIndex = -1;
       let closestDist = Infinity;
@@ -556,13 +553,11 @@ class ManeStrand {
 
           if (dist > POINTER_SEGMENT_PULL_RADIUS) continue;
 
-          // 선택된 세그먼트에서 멀수록 급격히 약하게
           const segmentWeight = Math.pow(
             Math.max(0, 1 - segmentGap / (POINTER_MAX_AFFECTED_SEGMENTS + 1)),
             POINTER_SEGMENT_FALLOFF,
           );
 
-          // 끝쪽 세그먼트일수록 약하게 해서 "길게 말려드는" 느낌 방지
           const alongWeight = Math.max(
             0.2,
             1 - (i / (this.points.length - 1)) * POINTER_LENGTH_FALLOFF,
@@ -596,9 +591,9 @@ class ManeStrand {
 
       if (this.touched) {
         this.velocities[i].x +=
-          (Math.random() - 0.5) * this.touchStrength * 0.35;
+          (Math.random() - 0.5) * this.touchStrength * 0.08;
         this.velocities[i].y +=
-          (Math.random() - 0.5) * this.touchStrength * 0.35;
+          (Math.random() - 0.5) * this.touchStrength * 0.08;
       }
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
@@ -761,14 +756,12 @@ function drawTextAlongRootCentered(text, type = "ko") {
 
   const rootOffsetX = layout.thickManeLength * offsetScale;
 
-  // 글자별 step 길이 계산
   const steps = measure.widths.map((rawWidth) =>
     Math.max(rawWidth * spacingScale, 8),
   );
 
   const totalTextLength = steps.reduce((sum, step) => sum + step, 0);
 
-  // 문장 전체가 spine 중앙에 오도록 시작 cursor 계산
   let cursor = (layout.totalLen + totalTextLength) / 2;
 
   for (let i = 0; i < content.length; i++) {
@@ -1094,8 +1087,7 @@ canvas.addEventListener(
     e.preventDefault();
     const touch = e.touches[0];
     if (!touch) return;
-    const { x, y } = getCanvasPointFromTouch(touch);
-    movePointer(x, y);
+    movePointer(...Object.values(getCanvasPointFromTouch(touch)));
   },
   { passive: false },
 );
@@ -1151,7 +1143,6 @@ async function init() {
 
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", resizeCanvas);
-    window.visualViewport.addEventListener("scroll", resizeCanvas);
   }
 
   await document.fonts.load('16px "MyLocalFont"');
