@@ -424,7 +424,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 1.1;
+  const spacing = 1.5;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
