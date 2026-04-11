@@ -68,6 +68,7 @@ const CORNER_TEXT_BOTTOM = 24;
 
 const LETTER_TEXT_COLOR = "rgba(255, 168, 168, 0.95)";
 const LETTER_ENG_TEXT_COLOR = "rgba(255, 168, 168, 0.72)";
+
 const LETTER_TEXT_FONT_FAMILY = '"MyLocalFont", serif';
 const LETTER_ENG_FONT_FAMILY = '"MyEnglishFont", serif';
 
@@ -76,15 +77,16 @@ const LETTER_ENG_TEXT_WEIGHT = "400";
 
 const LETTER_TEXT_SIZE_RATIO = 0.013;
 const LETTER_ENG_TEXT_SIZE_RATIO = 0.008;
+
 const LETTER_TEXT_START_OFFSET = 40;
 
-const LETTER_KO_OFFSET_SCALE = 0.68;
-const LETTER_ENG_OFFSET_SCALE = 0.42;
+// 한글 / 영문 각각 뿌리선 offset
+const LETTER_ROOT_OFFSET_SCALE = 0.58;
+const LETTER_ENG_ROOT_OFFSET_SCALE = 0.8;
 
-const ARC_KO_TEXT_SPACING_SCALE = 0.8;
-const ARC_ENG_TEXT_SPACING_SCALE = 0.5;
-const VERTICAL_KO_TEXT_SPACING_SCALE = 1.3;
-const VERTICAL_ENG_TEXT_SPACING_SCALE = 1.5;
+// 한글 / 영문 각각 글자 간격
+const LETTER_VERTICAL_SPACING_SCALE = 1.15;
+const LETTER_ENG_VERTICAL_SPACING_SCALE = 1.08;
 
 /* =========================
    구글 시트 CSV 주소
@@ -107,7 +109,7 @@ const MAX_BIND_COUNT = 40;
 const ribbonSound = new Audio("./horse.mp3");
 ribbonSound.preload = "auto";
 
-const HOLD_SOUND_DELAY = 2000;
+const HOLD_SOUND_DELAY = 1500;
 let holdSoundTimer = null;
 let holdSoundPlayed = false;
 
@@ -414,7 +416,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 1.5;
+  const spacing = 1.1;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
@@ -647,7 +649,7 @@ class ManeStrand {
 }
 
 /* =========================
-   spine 텍스트
+   갈기 뿌리 따라 텍스트
 ========================= */
 function getLetterFontSize() {
   const { width: viewWidth } = getViewSize();
@@ -659,7 +661,7 @@ function getEngFontSize() {
   return Math.max(18, viewWidth * LETTER_ENG_TEXT_SIZE_RATIO);
 }
 
-function setSpineTextStyle(type = "ko") {
+function setRootTextStyle(type = "ko") {
   if (type === "eng") {
     ctx.font = `${LETTER_ENG_TEXT_WEIGHT} ${getEngFontSize()}px ${LETTER_ENG_FONT_FAMILY}`;
     ctx.fillStyle = LETTER_ENG_TEXT_COLOR;
@@ -672,8 +674,8 @@ function setSpineTextStyle(type = "ko") {
   ctx.textBaseline = "middle";
 }
 
-function measureTextSequence(text, type = "ko") {
-  setSpineTextStyle(type);
+function measureRootText(text, type = "ko") {
+  setRootTextStyle(type);
 
   const widths = [];
   let total = 0;
@@ -687,85 +689,71 @@ function measureTextSequence(text, type = "ko") {
   return { widths, total };
 }
 
-function getPointOnSpine(distance) {
+function getPointOnRootLine(distanceFromTop) {
   const layout = getLayoutValues();
-  const d = Math.max(0, Math.min(distance, layout.totalLen));
+  const d = Math.max(0, Math.min(distanceFromTop, layout.totalLen));
 
   return {
     x: layout.spineX,
     y: layout.topPadding + d,
-    tangentAngle: -Math.PI / 2,
-    normalX: 1,
-    normalY: 0,
   };
 }
 
-function drawStackedTextSequenceOnSpine(koText, engText, startDistance) {
+function drawTextAlongRootCentered(text, type = "ko") {
+  const content = (text || "").trim();
+  if (!content) return;
+
   const layout = getLayoutValues();
-  const ko = koText || "";
-  const eng = engText || "";
+  const measure = measureRootText(content, type);
 
-  if (!ko && !eng) return startDistance;
+  const offsetScale =
+    type === "eng" ? LETTER_ENG_ROOT_OFFSET_SCALE : LETTER_ROOT_OFFSET_SCALE;
 
-  const koMeasure = measureTextSequence(ko, "ko");
-  const engMeasure = measureTextSequence(eng, "eng");
+  const spacingScale =
+    type === "eng"
+      ? LETTER_ENG_VERTICAL_SPACING_SCALE
+      : LETTER_VERTICAL_SPACING_SCALE;
 
-  let cursor = startDistance;
-  const maxLength = Math.max(ko.length, eng.length);
+  const rootOffsetX = layout.thickManeLength * offsetScale;
 
-  for (let i = 0; i < maxLength; i++) {
-    const koChar = ko[i] || "";
-    const engChar = eng[i] || "";
+  // 글자별 step 길이 계산
+  const steps = measure.widths.map((rawWidth) =>
+    Math.max(rawWidth * spacingScale, 8),
+  );
 
-    const koWidthRaw = koChar ? koMeasure.widths[i] || 0 : 0;
-    const engWidthRaw = engChar ? engMeasure.widths[i] || 0 : 0;
+  const totalTextLength = steps.reduce((sum, step) => sum + step, 0);
 
-    const koWidth = koWidthRaw * VERTICAL_KO_TEXT_SPACING_SCALE;
-    const engWidth = engWidthRaw * VERTICAL_ENG_TEXT_SPACING_SCALE;
-    const stepWidth = Math.max(koWidth, engWidth, 6);
-    const charCenter = cursor + stepWidth / 2;
+  // 문장 전체가 spine 중앙에 오도록 시작 cursor 계산
+  let cursor = (layout.totalLen + totalTextLength) / 2;
 
-    if (charCenter >= layout.totalLen) break;
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i];
+    const step = steps[i];
+    const charCenter = cursor - step / 2;
 
-    const p = getPointOnSpine(charCenter);
-
-    if (koChar) {
-      setSpineTextStyle("ko");
-      ctx.save();
-      ctx.translate(
-        p.x + p.normalX * (layout.thickManeLength * LETTER_KO_OFFSET_SCALE),
-        p.y + p.normalY * (layout.thickManeLength * LETTER_KO_OFFSET_SCALE),
-      );
-      ctx.rotate(p.tangentAngle);
-      ctx.fillText(koChar, 0, 0);
-      ctx.restore();
+    if (charCenter <= 0 || charCenter >= layout.totalLen) {
+      cursor -= step;
+      continue;
     }
 
-    if (engChar) {
-      setSpineTextStyle("eng");
-      ctx.save();
-      ctx.translate(
-        p.x + p.normalX * (layout.thickManeLength * LETTER_ENG_OFFSET_SCALE),
-        p.y + p.normalY * (layout.thickManeLength * LETTER_ENG_OFFSET_SCALE),
-      );
-      ctx.rotate(p.tangentAngle);
-      ctx.fillText(engChar, 0, 0);
-      ctx.restore();
-    }
+    const p = getPointOnRootLine(charCenter);
 
-    cursor += stepWidth;
+    ctx.save();
+    ctx.translate(p.x + rootOffsetX, p.y);
+    ctx.rotate(-Math.PI / 2);
+    setRootTextStyle(type);
+    ctx.fillText(char, 0, 0);
+    ctx.restore();
+
+    cursor -= step;
   }
-
-  return cursor;
 }
 
 function drawSelectedLetterOnSpine() {
   if (!selectedLetterRow) return;
-  drawStackedTextSequenceOnSpine(
-    selectedLetterRow.letter || "",
-    selectedLetterRow.eng || "",
-    LETTER_TEXT_START_OFFSET,
-  );
+
+  drawTextAlongRootCentered(selectedLetterRow.letter || "", "ko");
+  drawTextAlongRootCentered(selectedLetterRow.eng || "", "eng");
 }
 
 function drawCornerText() {
