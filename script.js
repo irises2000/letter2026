@@ -81,12 +81,12 @@ const LETTER_ENG_TEXT_SIZE_RATIO = 0.008;
 const LETTER_TEXT_START_OFFSET = 40;
 
 // 한글 / 영문 각각 뿌리선 offset
-const LETTER_ROOT_OFFSET_SCALE = 0.58;
-const LETTER_ENG_ROOT_OFFSET_SCALE = 0.8;
+const LETTER_ROOT_OFFSET_SCALE = 0.45;
+const LETTER_ENG_ROOT_OFFSET_SCALE = 0.65;
 
 // 한글 / 영문 각각 글자 간격
 const LETTER_VERTICAL_SPACING_SCALE = 1.15;
-const LETTER_ENG_VERTICAL_SPACING_SCALE = 1.08;
+const LETTER_ENG_VERTICAL_SPACING_SCALE = 1.2;
 
 /* =========================
    구글 시트 CSV 주소
