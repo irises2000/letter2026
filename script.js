@@ -594,15 +594,15 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.055, "rgb(255, 186, 197)");
-    gradient.addColorStop(0.1, "rgb(255, 126, 148)");
+    gradient.addColorStop(0.07, "rgb(255, 186, 197)");
+    // gradient.addColorStop(0.1, "rgb(255, 126, 148)");
     gradient.addColorStop(1, "rgb(219, 0, 0)");
 
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
-    ctx.shadowBlur = 7;
-    ctx.shadowColor = "rgba(100, 0, 17, 0.29)";
+    // ctx.shadowBlur = 7;
+    // ctx.shadowColor = "rgba(100, 0, 17, 0.29)";
     ctx.stroke();
     ctx.restore();
   }
