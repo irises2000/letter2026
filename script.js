@@ -686,7 +686,7 @@ class ManeStrand {
     gradient.addColorStop(1, "rgb(219, 0, 18)");
 
     ctx.strokeStyle = gradient;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.7;
     ctx.lineCap = "round";
     ctx.stroke();
     ctx.restore();
