@@ -115,10 +115,15 @@ let holdSoundPlayed = false;
 
 function playRibbonSound() {
   try {
+    ribbonSound.muted = false;
     ribbonSound.currentTime = 0;
-    ribbonSound.play().catch((err) => {
-      console.warn("Sound play failed:", err);
-    });
+
+    const playPromise = ribbonSound.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch((err) => {
+        console.warn("Sound play failed:", err);
+      });
+    }
   } catch (err) {
     console.warn("Sound error:", err);
   }
@@ -154,13 +159,13 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 90;
-const POINTER_FORCE_MULTIPLIER = 22;
+const POINTER_INFLUENCE_RADIUS = 100;
+const POINTER_FORCE_MULTIPLIER = 25;
 
-const POINTER_SEGMENT_PULL_RADIUS = 42;
+const POINTER_SEGMENT_PULL_RADIUS = 50;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
-const POINTER_MAX_AFFECTED_SEGMENTS = 2;
+const POINTER_MAX_AFFECTED_SEGMENTS = 3;
 
 /* =========================
    바람 설정
@@ -188,6 +193,44 @@ let pointerCurrentX = 0;
 let pointerCurrentY = 0;
 let pointerDownTime = 0;
 let pointerMoved = false;
+
+let audioUnlocked = false;
+
+/* =========================
+   아이폰 오디오 이슈
+========================= */
+function unlockAudio() {
+  if (audioUnlocked) return;
+
+  try {
+    ribbonSound.muted = true;
+    ribbonSound.currentTime = 0;
+
+    const playPromise = ribbonSound.play();
+
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          ribbonSound.pause();
+          ribbonSound.currentTime = 0;
+          ribbonSound.muted = false;
+          audioUnlocked = true;
+        })
+        .catch((err) => {
+          console.warn("Audio unlock failed:", err);
+          ribbonSound.muted = false;
+        });
+    } else {
+      ribbonSound.pause();
+      ribbonSound.currentTime = 0;
+      ribbonSound.muted = false;
+      audioUnlocked = true;
+    }
+  } catch (err) {
+    console.warn("Audio unlock error:", err);
+    ribbonSound.muted = false;
+  }
+}
 
 /* =========================
    랜덤 구슬 색상
@@ -960,6 +1003,8 @@ function handleBindTap(x, y) {
    포인터 입력 처리
 ========================= */
 function beginPointer(x, y) {
+  unlockAudio();
+
   mouseX = x;
   mouseY = y;
   mouseDown = true;
