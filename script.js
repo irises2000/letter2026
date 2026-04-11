@@ -55,6 +55,14 @@ horseBgImage.onerror = (err) => {
 const MANE_LENGTH_MIN_RATIO = 0.85;
 const MANE_LENGTH_MAX_RATIO = 0.85;
 
+const POINTER_INFLUENCE_RADIUS = 90;
+const POINTER_FORCE_MULTIPLIER = 30;
+
+// 추가
+const POINTER_SEGMENT_PULL_RADIUS = 36;
+const POINTER_SEGMENT_FALLOFF = 1.8;
+const POINTER_LENGTH_FALLOFF = 0.22;
+const POINTER_MAX_AFFECTED_SEGMENTS = 3;
 /* =========================
    텍스트 설정
 ========================= */
@@ -154,8 +162,8 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 90;
-const POINTER_FORCE_MULTIPLIER = 30;
+// const POINTER_INFLUENCE_RADIUS = 90;
+// const POINTER_FORCE_MULTIPLIER = 30;
 
 /* =========================
    바람 설정
@@ -513,26 +521,64 @@ class ManeStrand {
 
     this.windPhase += this.windSpeed;
 
-    for (let i = 1; i < this.points.length; i++) {
-      const dx = mouseX - this.points[i].x;
-      const dy = mouseY - this.points[i].y;
-      const dist = Math.hypot(dx, dy);
+    // 눌린 지점과 가장 가까운 "세그먼트 위치"를 찾고
+    // 그 주변 세그먼트 몇 개만 짧게 끌어당김
+    if (mouseDown) {
+      let closestSegmentIndex = -1;
+      let closestDist = Infinity;
 
-      if (dist < POINTER_INFLUENCE_RADIUS && mouseDown) {
+      for (let i = 1; i < this.points.length; i++) {
+        const dx = mouseX - this.points[i].x;
+        const dy = mouseY - this.points[i].y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestSegmentIndex = i;
+        }
+      }
+
+      if (
+        closestSegmentIndex !== -1 &&
+        closestDist < POINTER_INFLUENCE_RADIUS
+      ) {
         this.touched = true;
         this.touchStrength = Math.max(
           this.touchStrength,
-          1 - dist / POINTER_INFLUENCE_RADIUS,
+          1 - closestDist / POINTER_INFLUENCE_RADIUS,
         );
 
-        const force =
-          (POINTER_INFLUENCE_RADIUS - dist) / POINTER_INFLUENCE_RADIUS;
+        for (let i = 1; i < this.points.length; i++) {
+          const segmentGap = Math.abs(i - closestSegmentIndex);
+          if (segmentGap > POINTER_MAX_AFFECTED_SEGMENTS) continue;
 
-        if (dist > 0.0001) {
-          this.velocities[i].x +=
-            (dx / dist) * force * POINTER_FORCE_MULTIPLIER;
-          this.velocities[i].y +=
-            (dy / dist) * force * POINTER_FORCE_MULTIPLIER;
+          const dx = mouseX - this.points[i].x;
+          const dy = mouseY - this.points[i].y;
+          const dist = Math.hypot(dx, dy) || 0.0001;
+
+          if (dist > POINTER_SEGMENT_PULL_RADIUS) continue;
+
+          // 선택된 세그먼트에서 멀수록 급격히 약하게
+          const segmentWeight = Math.pow(
+            Math.max(0, 1 - segmentGap / (POINTER_MAX_AFFECTED_SEGMENTS + 1)),
+            POINTER_SEGMENT_FALLOFF,
+          );
+
+          // 끝쪽 세그먼트일수록 약하게 해서 "길게 말려드는" 느낌 방지
+          const alongWeight = Math.max(
+            0.2,
+            1 - (i / (this.points.length - 1)) * POINTER_LENGTH_FALLOFF,
+          );
+
+          const radialWeight = 1 - dist / POINTER_SEGMENT_PULL_RADIUS;
+          const force =
+            radialWeight *
+            segmentWeight *
+            alongWeight *
+            POINTER_FORCE_MULTIPLIER;
+
+          this.velocities[i].x += (dx / dist) * force;
+          this.velocities[i].y += (dy / dist) * force;
         }
       }
     }
