@@ -509,9 +509,9 @@ class ManeStrand {
 
       if (this.touched) {
         this.velocities[i].x +=
-          (Math.random() - 0.5) * this.touchStrength * 0.5;
+          (Math.random() - 0.5) * this.touchStrength * 0.35;
         this.velocities[i].y +=
-          (Math.random() - 0.5) * this.touchStrength * 0.5;
+          (Math.random() - 0.5) * this.touchStrength * 0.35;
       }
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
