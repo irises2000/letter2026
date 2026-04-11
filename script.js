@@ -12,7 +12,7 @@ const BG_COLOR = "#c41e3a";
 const MANE_SEGMENTS = 10;
 const MANE_LENGTH_RATIO = 15;
 const THICK_PORTION = 0.6;
-const MANE_ROOT_JITTER = 4;
+const MANE_ROOT_JITTER = 2;
 
 /* =========================
    배경 말 이미지 설정
@@ -152,16 +152,16 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 45;
+const POINTER_INFLUENCE_RADIUS = 90;
 const POINTER_FORCE_MULTIPLIER = 30;
 
 /* =========================
    바람 설정
 ========================= */
-const WIND_DIRECTION_X = 1;
-const WIND_DIRECTION_Y = 0;
-const WIND_STRENGTH = 0.05;
-const WIND_WAVE_STRENGTH = 0.01;
+const WIND_DIRECTION_X = 0.9;
+const WIND_DIRECTION_Y = 0.35;
+const WIND_STRENGTH = 0.12;
+const WIND_WAVE_STRENGTH = 0.08;
 
 /* =========================
    전역 상태
@@ -367,7 +367,7 @@ function updateHorseImageRect() {
 ========================= */
 function resizeCanvas() {
   const { width: cssWidth, height: cssHeight } = getViewportSize();
-  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
 
   canvas.style.width = `${cssWidth}px`;
   canvas.style.height = `${cssHeight}px`;
@@ -414,7 +414,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 0.5;
+  const spacing = 1.5;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
@@ -538,7 +538,7 @@ class ManeStrand {
     const bindings = this.getBindings();
 
     for (let i = 1; i < this.points.length; i++) {
-      this.velocities[i].y += 0.03;
+      this.velocities[i].y += 0.15;
 
       const windOsc = Math.sin(this.windPhase + i * 0.3);
 
@@ -556,7 +556,7 @@ class ManeStrand {
       }
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
-      const returnStrength = bindingAtPoint ? 0 : 0.01;
+      const returnStrength = bindingAtPoint ? 0 : 0.035;
 
       this.velocities[i].x +=
         (this.points[i].baseX - this.points[i].x) * returnStrength;
@@ -578,8 +578,8 @@ class ManeStrand {
       this.points[i].x += this.velocities[i].x;
       this.points[i].y += this.velocities[i].y;
 
-      this.velocities[i].x *= 0.79;
-      this.velocities[i].y *= 0.79;
+      this.velocities[i].x *= 0.52;
+      this.velocities[i].y *= 0.52;
     }
 
     for (let pass = 0; pass < 3; pass++) {
@@ -611,7 +611,7 @@ class ManeStrand {
       }
     }
 
-    this.touchStrength *= 0.99;
+    this.touchStrength *= 0.95;
     if (this.touchStrength < 0.01) {
       this.touched = false;
     }
@@ -635,13 +635,12 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.05, "rgb(73, 0, 12)");
-    gradient.addColorStop(1, "rgb(219, 0, 26)");
+    gradient.addColorStop(0.07, "rgb(255, 186, 197)");
+    gradient.addColorStop(1, "rgb(219, 0, 0)");
 
     ctx.strokeStyle = gradient;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.5;
     ctx.lineCap = "round";
-    ctx.shadowBlur = 1;
     ctx.stroke();
     ctx.restore();
   }
@@ -1113,7 +1112,7 @@ async function init() {
   }
 
   resizeCanvas();
-  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.75));
+
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("orientationchange", resizeCanvas);
 
