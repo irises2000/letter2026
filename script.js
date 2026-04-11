@@ -682,7 +682,7 @@ class ManeStrand {
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
     gradient.addColorStop(0.05, "rgb(255, 186, 197)");
-    gradient.addColorStop(0.5, "rgb(119, 0, 0)");
+    gradient.addColorStop(0.5, "rgb(160, 0, 0)");
     gradient.addColorStop(1, "rgb(219, 0, 18)");
 
     ctx.strokeStyle = gradient;
