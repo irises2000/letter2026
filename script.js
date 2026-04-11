@@ -556,7 +556,7 @@ class ManeStrand {
       }
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
-      const returnStrength = bindingAtPoint ? 0 : 0.04;
+      const returnStrength = bindingAtPoint ? 0 : 0.01;
 
       this.velocities[i].x +=
         (this.points[i].baseX - this.points[i].x) * returnStrength;
