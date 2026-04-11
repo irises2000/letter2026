@@ -109,7 +109,7 @@ const MAX_BIND_COUNT = 40;
 const ribbonSound = new Audio("./horse.mp3");
 ribbonSound.preload = "auto";
 
-const HOLD_SOUND_DELAY = 1500;
+const HOLD_SOUND_DELAY = 2500;
 let holdSoundTimer = null;
 let holdSoundPlayed = false;
 
