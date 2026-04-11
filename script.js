@@ -160,9 +160,9 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
    포인터 힘
 ========================= */
 const POINTER_INFLUENCE_RADIUS = 100;
-const POINTER_FORCE_MULTIPLIER = 25;
+const POINTER_FORCE_MULTIPLIER = 27;
 
-const POINTER_SEGMENT_PULL_RADIUS = 50;
+const POINTER_SEGMENT_PULL_RADIUS = 55;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
 const POINTER_MAX_AFFECTED_SEGMENTS = 3;
@@ -640,7 +640,7 @@ class ManeStrand {
       }
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
-      const returnStrength = bindingAtPoint ? 0 : 0.01;
+      const returnStrength = bindingAtPoint ? 0 : 0.02;
 
       this.velocities[i].x +=
         (this.points[i].baseX - this.points[i].x) * returnStrength;
