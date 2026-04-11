@@ -145,8 +145,8 @@ function clearHoldSoundTimer() {
    클릭 / 드래그 판정
 ========================= */
 const CLICK_MOVE_THRESHOLD = 6;
-const CLICK_TIME_THRESHOLD = 10;
-const TOUCH_TAP_TIME_THRESHOLD = 10;
+const CLICK_TIME_THRESHOLD = 20;
+const TOUCH_TAP_TIME_THRESHOLD = 20;
 const TOUCH_TAP_MOVE_THRESHOLD = 12;
 
 /* =========================

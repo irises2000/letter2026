@@ -37,6 +37,25 @@ body {
   position: relative;
 }
 
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #c41e3a;
+}
+
+canvas#maneCanvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 canvas {
   display: block;
   width: 100vw;
