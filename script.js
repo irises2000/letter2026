@@ -556,7 +556,7 @@ class ManeStrand {
       }
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
-      const returnStrength = bindingAtPoint ? 0 : 0.035;
+      const returnStrength = bindingAtPoint ? 0 : 0.03;
 
       this.velocities[i].x +=
         (this.points[i].baseX - this.points[i].x) * returnStrength;
@@ -578,8 +578,8 @@ class ManeStrand {
       this.points[i].x += this.velocities[i].x;
       this.points[i].y += this.velocities[i].y;
 
-      this.velocities[i].x *= 0.52;
-      this.velocities[i].y *= 0.52;
+      this.velocities[i].x *= 0.7;
+      this.velocities[i].y *= 0.7;
     }
 
     for (let pass = 0; pass < 3; pass++) {
