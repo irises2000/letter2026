@@ -161,7 +161,7 @@ const POINTER_FORCE_MULTIPLIER = 30;
 const WIND_DIRECTION_X = 0.9;
 const WIND_DIRECTION_Y = 0.35;
 const WIND_STRENGTH = 0.12;
-const WIND_WAVE_STRENGTH = 0.08;
+const WIND_WAVE_STRENGTH = 0.02;
 
 /* =========================
    전역 상태
@@ -635,7 +635,7 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.07, "rgb(255, 186, 197)");
+    gradient.addColorStop(0.05, "rgb(255, 186, 197)");
     gradient.addColorStop(1, "rgb(219, 0, 0)");
 
     ctx.strokeStyle = gradient;
