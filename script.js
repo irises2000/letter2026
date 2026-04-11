@@ -55,14 +55,6 @@ horseBgImage.onerror = (err) => {
 const MANE_LENGTH_MIN_RATIO = 0.85;
 const MANE_LENGTH_MAX_RATIO = 0.85;
 
-const POINTER_INFLUENCE_RADIUS = 90;
-const POINTER_FORCE_MULTIPLIER = 30;
-
-// 추가
-const POINTER_SEGMENT_PULL_RADIUS = 36;
-const POINTER_SEGMENT_FALLOFF = 1.8;
-const POINTER_LENGTH_FALLOFF = 0.22;
-const POINTER_MAX_AFFECTED_SEGMENTS = 3;
 /* =========================
    텍스트 설정
 ========================= */
@@ -162,8 +154,14 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-// const POINTER_INFLUENCE_RADIUS = 90;
-// const POINTER_FORCE_MULTIPLIER = 30;
+const POINTER_INFLUENCE_RADIUS = 90;
+const POINTER_FORCE_MULTIPLIER = 30;
+
+// 추가
+const POINTER_SEGMENT_PULL_RADIUS = 36;
+const POINTER_SEGMENT_FALLOFF = 1.8;
+const POINTER_LENGTH_FALLOFF = 0.22;
+const POINTER_MAX_AFFECTED_SEGMENTS = 3;
 
 /* =========================
    바람 설정
