@@ -22,7 +22,7 @@ const horseBgImage = new Image();
 horseBgImage.src = HORSE_BG_SRC;
 let horseBgLoaded = false;
 
-/* 
+/*
   말 이미지 내부 기준 비율값
   이미지가 현재 화면에서 어떻게 crop되든,
   실제 draw된 rect 기준으로 이 비율 위치에 spine이 붙음.
@@ -31,7 +31,7 @@ const SPINE_X_RATIO = 0.1;
 const SPINE_TOP_Y_RATIO = 0.35;
 const SPINE_BOTTOM_Y_RATIO = 1.0;
 
-/* 
+/*
   현재 화면에서 실제로 그려진 말 이미지 영역
 */
 let horseImageRect = {
@@ -144,10 +144,10 @@ function clearHoldSoundTimer() {
 /* =========================
    클릭 / 드래그 판정
 ========================= */
-const CLICK_MOVE_THRESHOLD = 6;
-const CLICK_TIME_THRESHOLD = 20;
-const TOUCH_TAP_TIME_THRESHOLD = 20;
-const TOUCH_TAP_MOVE_THRESHOLD = 12;
+const CLICK_MOVE_THRESHOLD = 8;
+const CLICK_TIME_THRESHOLD = 250;
+const TOUCH_TAP_TIME_THRESHOLD = 280;
+const TOUCH_TAP_MOVE_THRESHOLD = 16;
 
 /* =========================
    포인터 힘
@@ -291,21 +291,50 @@ async function loadSheetRows() {
 }
 
 /* =========================
+   viewport / canvas 크기 유틸
+========================= */
+function getViewportSize() {
+  const vv = window.visualViewport;
+
+  if (vv) {
+    return {
+      width: Math.round(vv.width),
+      height: Math.round(vv.height),
+    };
+  }
+
+  return {
+    width: Math.round(window.innerWidth),
+    height: Math.round(window.innerHeight),
+  };
+}
+
+function getViewSize() {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    width: rect.width || window.innerWidth,
+    height: rect.height || window.innerHeight,
+  };
+}
+
+/* =========================
    배경 이미지 rect 계산
 ========================= */
 function updateHorseImageRect() {
+  const { width: viewWidth, height: viewHeight } = getViewSize();
+
   if (!horseBgLoaded || !horseBgImage.width || !horseBgImage.height) {
     horseImageRect = {
       x: 0,
       y: 0,
-      width: canvas.width,
-      height: canvas.height,
+      width: viewWidth,
+      height: viewHeight,
     };
     return;
   }
 
   const img = horseBgImage;
-  const canvasRatio = canvas.width / canvas.height;
+  const canvasRatio = viewWidth / viewHeight;
   const imgRatio = img.width / img.height;
 
   let drawWidth;
@@ -314,15 +343,15 @@ function updateHorseImageRect() {
   let drawY;
 
   if (imgRatio > canvasRatio) {
-    drawHeight = canvas.height;
+    drawHeight = viewHeight;
     drawWidth = drawHeight * imgRatio;
-    drawX = (canvas.width - drawWidth) * 0.5;
+    drawX = (viewWidth - drawWidth) * 0.5;
     drawY = 0;
   } else {
-    drawWidth = canvas.width;
+    drawWidth = viewWidth;
     drawHeight = drawWidth / imgRatio;
     drawX = 0;
-    drawY = (canvas.height - drawHeight) * 0.5;
+    drawY = (viewHeight - drawHeight) * 0.5;
   }
 
   horseImageRect = {
@@ -335,17 +364,28 @@ function updateHorseImageRect() {
 
 /* =========================
    캔버스 / 갈기 배치
-   이미지 anchor 기반 spine
 ========================= */
 function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+  const { width: cssWidth, height: cssHeight } = getViewportSize();
+  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+
+  canvas.style.width = `${cssWidth}px`;
+  canvas.style.height = `${cssHeight}px`;
+
+  canvas.width = Math.round(cssWidth * dpr);
+  canvas.height = Math.round(cssHeight * dpr);
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+
   updateHorseImageRect();
   initManes();
 }
 
 function getLayoutValues() {
-  const segmentLength = canvas.width / MANE_LENGTH_RATIO;
+  const { width: viewWidth, height: viewHeight } = getViewSize();
+
+  const segmentLength = viewWidth / MANE_LENGTH_RATIO;
   const thickLimit = Math.floor((MANE_SEGMENTS + 1) * THICK_PORTION);
   const thickManeLength = thickLimit * segmentLength;
 
@@ -361,7 +401,7 @@ function getLayoutValues() {
     thickManeLength,
     spineX,
     topPadding,
-    bottomPadding: canvas.height - bottomY,
+    bottomPadding: viewHeight - bottomY,
     totalLen,
     endX: spineX,
     endY: bottomY,
@@ -403,8 +443,9 @@ class ManeStrand {
     this.index = index;
     this.segments = MANE_SEGMENTS;
 
+    const { width: viewWidth } = getViewSize();
     const randomTotalLength =
-      canvas.width *
+      viewWidth *
       (MANE_LENGTH_MIN_RATIO +
         Math.random() * (MANE_LENGTH_MAX_RATIO - MANE_LENGTH_MIN_RATIO));
 
@@ -595,14 +636,11 @@ class ManeStrand {
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
     gradient.addColorStop(0.07, "rgb(255, 186, 197)");
-    // gradient.addColorStop(0.1, "rgb(255, 126, 148)");
     gradient.addColorStop(1, "rgb(219, 0, 0)");
 
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
-    // ctx.shadowBlur = 7;
-    // ctx.shadowColor = "rgba(100, 0, 17, 0.29)";
     ctx.stroke();
     ctx.restore();
   }
@@ -612,11 +650,13 @@ class ManeStrand {
    spine 텍스트
 ========================= */
 function getLetterFontSize() {
-  return Math.max(24, canvas.width * LETTER_TEXT_SIZE_RATIO);
+  const { width: viewWidth } = getViewSize();
+  return Math.max(24, viewWidth * LETTER_TEXT_SIZE_RATIO);
 }
 
 function getEngFontSize() {
-  return Math.max(18, canvas.width * LETTER_ENG_TEXT_SIZE_RATIO);
+  const { width: viewWidth } = getViewSize();
+  return Math.max(18, viewWidth * LETTER_ENG_TEXT_SIZE_RATIO);
 }
 
 function setSpineTextStyle(type = "ko") {
@@ -731,16 +771,14 @@ function drawSelectedLetterOnSpine() {
 function drawCornerText() {
   if (!CORNER_TEXT) return;
 
+  const { height: viewHeight } = getViewSize();
+
   ctx.save();
   ctx.font = `${CORNER_TEXT_WEIGHT} ${CORNER_TEXT_SIZE}px ${CORNER_TEXT_FONT_FAMILY}`;
   ctx.fillStyle = CORNER_TEXT_COLOR;
   ctx.textAlign = "left";
   ctx.textBaseline = "bottom";
-  ctx.fillText(
-    CORNER_TEXT,
-    CORNER_TEXT_LEFT,
-    canvas.height - CORNER_TEXT_BOTTOM,
-  );
+  ctx.fillText(CORNER_TEXT, CORNER_TEXT_LEFT, viewHeight - CORNER_TEXT_BOTTOM);
   ctx.restore();
 }
 
@@ -748,8 +786,10 @@ function drawCornerText() {
    배경 이미지 렌더링
 ========================= */
 function drawHorseBackground() {
+  const { width: viewWidth, height: viewHeight } = getViewSize();
+
   ctx.fillStyle = BG_COLOR;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, viewWidth, viewHeight);
 
   if (!horseBgLoaded) return;
 
@@ -765,7 +805,7 @@ function drawHorseBackground() {
   );
 
   ctx.fillStyle = "rgba(255,255,255,0.04)";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, viewWidth, viewHeight);
   ctx.restore();
 }
 
@@ -777,31 +817,23 @@ function createRibbon(x, y) {
   const candidateBindings = [];
 
   manes.forEach((mane) => {
-    // 갈기의 "뿌리" 기준으로 이 리본과 얼마나 가까운지 본다.
     const root = mane.points[0];
     const rootDistY = Math.abs(root.baseY - y);
 
-    // 리본 y 주변에 있는 갈기만 후보로 통과
     if (rootDistY > RIBBON_CAPTURE_RADIUS) return;
 
-    // 이 갈기에서 리본 x 위치에 가장 자연스럽게 대응되는 segment index 계산
     const dxFromRoot = x - root.baseX;
     const estimatedIndex = Math.round(dxFromRoot / mane.segmentLength);
 
-    // 1 ~ last segment 범위로 clamp
     const segmentIndex = Math.max(
       1,
       Math.min(mane.points.length - 1, estimatedIndex),
     );
 
-    // 이미 다른 리본에 묶인 세그먼트면 제외
     if (mane.isSegmentBound(segmentIndex)) return;
 
-    // 현재 실제 점과의 거리도 확인해서 너무 멀면 제외
     const point = mane.points[segmentIndex];
     const pointDist = Math.hypot(point.x - x, point.y - y);
-
-    // x 방향으로 너무 안 맞는 것도 제외
     const xDist = Math.abs(point.baseX - x);
 
     if (pointDist > RIBBON_CAPTURE_RADIUS * 1.8) return;
@@ -1014,12 +1046,13 @@ canvas.addEventListener("mouseleave", () => {
 canvas.addEventListener(
   "touchstart",
   (e) => {
+    e.preventDefault();
     const touch = e.touches[0];
     if (!touch) return;
     const { x, y } = getCanvasPointFromTouch(touch);
     beginPointer(x, y);
   },
-  { passive: true },
+  { passive: false },
 );
 
 canvas.addEventListener(
@@ -1034,9 +1067,14 @@ canvas.addEventListener(
   { passive: false },
 );
 
-canvas.addEventListener("touchend", () => {
-  endPointer(pointerCurrentX, pointerCurrentY, true);
-});
+canvas.addEventListener(
+  "touchend",
+  (e) => {
+    e.preventDefault();
+    endPointer(pointerCurrentX, pointerCurrentY, true);
+  },
+  { passive: false },
+);
 
 canvas.addEventListener("touchcancel", () => {
   cancelPointer();
@@ -1063,8 +1101,25 @@ function animate() {
    시작
 ========================= */
 async function init() {
+  if (canvas.style) {
+    canvas.style.display = "block";
+    canvas.style.width = "100vw";
+    canvas.style.height = "100dvh";
+    canvas.style.touchAction = "none";
+    canvas.style.webkitTapHighlightColor = "transparent";
+    canvas.style.webkitUserSelect = "none";
+    canvas.style.userSelect = "none";
+  }
+
   resizeCanvas();
+
   window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("orientationchange", resizeCanvas);
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", resizeCanvas);
+    window.visualViewport.addEventListener("scroll", resizeCanvas);
+  }
 
   await document.fonts.load('16px "MyLocalFont"');
   await document.fonts.load('16px "MyEnglishFont"');
