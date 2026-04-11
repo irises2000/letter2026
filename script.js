@@ -422,7 +422,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 1.5;
+  const spacing = 1.2;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
@@ -681,9 +681,9 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.04, "rgb(255, 186, 197)");
-    gradient.addColorStop(0.5, "rgb(160, 0, 37)");
-    gradient.addColorStop(1, "rgb(127, 0, 36)");
+    gradient.addColorStop(0.04, "rgb(127, 0, 28)");
+    gradient.addColorStop(0.3, "rgb(255, 186, 197)");
+    gradient.addColorStop(1, "rgb(127, 0, 28)");
 
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 1.7;
