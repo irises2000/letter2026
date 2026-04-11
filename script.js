@@ -27,7 +27,7 @@ let horseBgLoaded = false;
   이미지가 현재 화면에서 어떻게 crop되든,
   실제 draw된 rect 기준으로 이 비율 위치에 spine이 붙음.
 */
-const SPINE_X_RATIO = 0.1;
+const SPINE_X_RATIO = 0.11;
 const SPINE_TOP_Y_RATIO = 0.35;
 const SPINE_BOTTOM_Y_RATIO = 1.0;
 
@@ -681,7 +681,7 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.05, "rgb(255, 186, 197)");
+    gradient.addColorStop(0.1, "rgb(255, 186, 192)");
     gradient.addColorStop(0.5, "rgb(160, 0, 0)");
     gradient.addColorStop(1, "rgb(127, 0, 11)");
 
