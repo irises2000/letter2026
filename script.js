@@ -12,7 +12,7 @@ const BG_COLOR = "#c41e3a";
 const MANE_SEGMENTS = 10;
 const MANE_LENGTH_RATIO = 15;
 const THICK_PORTION = 0.6;
-const MANE_ROOT_JITTER = 2;
+const MANE_ROOT_JITTER = 4;
 
 /* =========================
    배경 말 이미지 설정
@@ -152,7 +152,7 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 90;
+const POINTER_INFLUENCE_RADIUS = 50;
 const POINTER_FORCE_MULTIPLIER = 30;
 
 /* =========================
@@ -414,7 +414,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 3;
+  const spacing = 2;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
@@ -635,11 +635,11 @@ class ManeStrand {
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
-    gradient.addColorStop(0.07, "rgb(255, 186, 197)");
-    gradient.addColorStop(1, "rgb(219, 0, 0)");
+    gradient.addColorStop(0.07, "rgb(73, 0, 12)");
+    gradient.addColorStop(1, "rgb(219, 0, 26)");
 
     ctx.strokeStyle = gradient;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.lineCap = "round";
     ctx.shadowBlur = 1;
     ctx.stroke();
