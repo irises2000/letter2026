@@ -12,7 +12,7 @@ const BG_COLOR = "#c41e3a";
 const MANE_SEGMENTS = 10;
 const MANE_LENGTH_RATIO = 15;
 const THICK_PORTION = 0.6;
-const MANE_ROOT_JITTER = 4;
+const MANE_ROOT_JITTER = 10;
 
 /* =========================
    배경 말 이미지 설정
