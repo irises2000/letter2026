@@ -694,7 +694,7 @@ function getPointOnSpine(distance) {
   return {
     x: layout.spineX,
     y: layout.topPadding + d,
-    tangentAngle: Math.PI / 2,
+    tangentAngle: -Math.PI / 2,
     normalX: 1,
     normalY: 0,
   };

@@ -23,3 +23,17 @@ body {
   -webkit-touch-callout: none;
   user-select: none;
 }
+
+@font-face {
+  font-family: "MyLocalFont";
+  src: url("./fonts/SSShinb7Regular.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "MyEnglishFont";
+  src: url("./fonts/Biro_Script_reduced.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
