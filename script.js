@@ -1112,7 +1112,7 @@ async function init() {
   }
 
   resizeCanvas();
-
+  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.75));
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("orientationchange", resizeCanvas);
 
