@@ -152,7 +152,7 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 85;
+const POINTER_INFLUENCE_RADIUS = 60;
 const POINTER_FORCE_MULTIPLIER = 30;
 
 /* =========================
