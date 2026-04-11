@@ -152,14 +152,14 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 60;
+const POINTER_INFLUENCE_RADIUS = 45;
 const POINTER_FORCE_MULTIPLIER = 30;
 
 /* =========================
    바람 설정
 ========================= */
-const WIND_DIRECTION_X = 0.9;
-const WIND_DIRECTION_Y = 0.35;
+const WIND_DIRECTION_X = 1;
+const WIND_DIRECTION_Y = 0;
 const WIND_STRENGTH = 0.05;
 const WIND_WAVE_STRENGTH = 0.01;
 
@@ -538,7 +538,7 @@ class ManeStrand {
     const bindings = this.getBindings();
 
     for (let i = 1; i < this.points.length; i++) {
-      this.velocities[i].y += 0.15;
+      this.velocities[i].y += 0.03;
 
       const windOsc = Math.sin(this.windPhase + i * 0.3);
 
