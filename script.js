@@ -12,7 +12,7 @@ const BG_COLOR = "#c41e3a";
 const MANE_SEGMENTS = 10;
 const MANE_LENGTH_RATIO = 15;
 const THICK_PORTION = 0.6;
-const MANE_ROOT_JITTER = 10;
+const MANE_ROOT_JITTER = 3;
 
 /* =========================
    배경 말 이미지 설정
@@ -168,8 +168,8 @@ const POINTER_MAX_AFFECTED_SEGMENTS = 4;
 ========================= */
 const WIND_DIRECTION_X = 0.9;
 const WIND_DIRECTION_Y = 0.35;
-const WIND_STRENGTH = 0.12;
-const WIND_WAVE_STRENGTH = 0.05;
+const WIND_STRENGTH = 0.1;
+const WIND_WAVE_STRENGTH = 0.012;
 
 /* =========================
    전역 상태
@@ -422,7 +422,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 1.2;
+  const spacing = 1.5;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
@@ -686,7 +686,7 @@ class ManeStrand {
     gradient.addColorStop(1, "rgb(127, 0, 11)");
 
     ctx.strokeStyle = gradient;
-    ctx.lineWidth = 1.7;
+    ctx.lineWidth = 2;
     ctx.lineCap = "round";
     ctx.stroke();
     ctx.restore();
