@@ -12,7 +12,7 @@ const BG_COLOR = "#c41e3a";
 const MANE_SEGMENTS = 10;
 const MANE_LENGTH_RATIO = 15;
 const THICK_PORTION = 0.6;
-const MANE_ROOT_JITTER = 2;
+const MANE_ROOT_JITTER = 4;
 
 /* =========================
    배경 말 이미지 설정
@@ -99,7 +99,7 @@ const RIBBON_CAPTURE_RADIUS = 30;
 const RIBBON_TOGGLE_RADIUS = 12;
 const RIBBON_SNAP_STRENGTH = 0.97;
 const BEAD_RADIUS = 8;
-const MAX_BIND_COUNT = 15;
+const MAX_BIND_COUNT = 40;
 
 /* =========================
    사운드 설정
