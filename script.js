@@ -27,7 +27,7 @@ let horseBgLoaded = false;
   이미지가 현재 화면에서 어떻게 crop되든,
   실제 draw된 rect 기준으로 이 비율 위치에 spine이 붙음.
 */
-const SPINE_X_RATIO = 0.09;
+const SPINE_X_RATIO = 0.1;
 const SPINE_TOP_Y_RATIO = 0.35;
 const SPINE_BOTTOM_Y_RATIO = 1.0;
 
