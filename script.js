@@ -17,7 +17,8 @@ const MANE_ROOT_JITTER = 3;
 /* =========================
    인트로 애니메이션 설정
 ========================= */
-const INTRO_DURATION = 1800; // ms
+const INTRO_DELAY = 700; // ms, 배경만 먼저 보여주는 시간
+const INTRO_DURATION = 1500; // ms
 let introStartTime = 0;
 
 /* =========================
@@ -243,11 +244,11 @@ function easeInOutCubic(t) {
 
 function getIntroProgress() {
   if (!introStartTime) return 0;
-  const raw = clamp(
-    (performance.now() - introStartTime) / INTRO_DURATION,
-    0,
-    1,
-  );
+
+  const elapsed = performance.now() - introStartTime - INTRO_DELAY;
+  if (elapsed <= 0) return 0;
+
+  const raw = clamp(elapsed / INTRO_DURATION, 0, 1);
   return easeOutCubic(raw);
 }
 
