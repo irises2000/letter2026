@@ -85,13 +85,9 @@ const LETTER_ENG_TEXT_WEIGHT = "400";
 const LETTER_TEXT_SIZE_RATIO = 0.01;
 const LETTER_ENG_TEXT_SIZE_RATIO = 0.015;
 
-const LETTER_TEXT_START_OFFSET = 40;
-
-// 한글 / 영문 각각 뿌리선 offset
 const LETTER_ROOT_OFFSET_SCALE = 0.65;
 const LETTER_ENG_ROOT_OFFSET_SCALE = 0.45;
 
-// 한글 / 영문 각각 글자 간격
 const LETTER_VERTICAL_SPACING_SCALE = 1.15;
 const LETTER_ENG_VERTICAL_SPACING_SCALE = 1.2;
 
@@ -104,76 +100,34 @@ const SHEET_CSV_URL =
 /* =========================
    리본 / 구슬 설정
 ========================= */
-const RIBBON_CAPTURE_RADIUS = 30;
+const RIBBON_CAPTURE_RADIUS = 25;
 const RIBBON_TOGGLE_RADIUS = 15;
 const RIBBON_SNAP_STRENGTH = 0.97;
 const BEAD_RADIUS = 8;
-const MAX_BIND_COUNT = 40;
+const MAX_BIND_COUNT = 30;
 
 /* =========================
    사운드 설정
 ========================= */
-const ribbonSound = new Audio("./horse.wav");
-ribbonSound.preload = "auto";
+const introSound = new Audio("./horse.wav");
+introSound.preload = "auto";
+let introSoundPlayed = false;
 
-const HOLD_SOUND_DELAY = 2000;
-let holdSoundTimer = null;
-let holdSoundPlayed = false;
-let holdTriggeredAutoRelease = false;
+function playIntroSoundOnce() {
+  if (introSoundPlayed) return;
+  introSoundPlayed = true;
 
-function playRibbonSound() {
   try {
-    ribbonSound.muted = false;
-    ribbonSound.currentTime = 0;
+    introSound.currentTime = 0;
+    const playPromise = introSound.play();
 
-    const playPromise = ribbonSound.play();
     if (playPromise && typeof playPromise.catch === "function") {
       playPromise.catch((err) => {
-        console.warn("Sound play failed:", err);
+        console.warn("Intro sound play failed:", err);
       });
     }
   } catch (err) {
-    console.warn("Sound error:", err);
-  }
-}
-
-function forceReleasePointerAfterHoldWhenAudioEnds() {
-  pointerMoved = true;
-  holdTriggeredAutoRelease = true;
-  clearHoldSoundTimer();
-
-  const releasePointer = () => {
-    // 아직도 실제로 누르고 있는 경우에만 자동 해제
-    if (isPointerPhysicallyDown) {
-      mouseDown = false;
-      isPointerPhysicallyDown = false;
-    }
-
-    ribbonSound.removeEventListener("ended", releasePointer);
-  };
-
-  ribbonSound.addEventListener("ended", releasePointer);
-}
-
-function startHoldSoundTimer() {
-  clearHoldSoundTimer();
-  holdSoundPlayed = false;
-  holdTriggeredAutoRelease = false;
-
-  holdSoundTimer = setTimeout(() => {
-    // 실제로 아직 누르고 있을 때만 발동
-    if (mouseDown && isPointerPhysicallyDown && !holdSoundPlayed) {
-      playRibbonSound();
-      holdSoundPlayed = true;
-      forceReleasePointerAfterHoldWhenAudioEnds();
-    }
-  }, HOLD_SOUND_DELAY);
-}
-
-function clearHoldSoundTimer() {
-  if (holdSoundTimer) {
-    clearTimeout(holdSoundTimer);
-    holdSoundTimer = null;
+    console.warn("Intro sound error:", err);
   }
 }
 
@@ -188,10 +142,10 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 80;
-const POINTER_FORCE_MULTIPLIER = 25;
+const POINTER_INFLUENCE_RADIUS = 50;
+const POINTER_FORCE_MULTIPLIER = 30;
 
-const POINTER_SEGMENT_PULL_RADIUS = 50;
+const POINTER_SEGMENT_PULL_RADIUS = 40;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
 const POINTER_MAX_AFFECTED_SEGMENTS = 2;
@@ -222,12 +176,6 @@ let pointerCurrentX = 0;
 let pointerCurrentY = 0;
 let pointerDownTime = 0;
 let pointerMoved = false;
-
-let audioUnlocked = false;
-
-let isPointerPhysicallyDown = false;
-
-const ACTIVE_RIBBON_HUE = Math.random() * 360;
 
 /* =========================
    easing / intro 유틸
@@ -261,42 +209,6 @@ function getTextIntroAlpha() {
 }
 
 /* =========================
-   아이폰 오디오 이슈
-========================= */
-function unlockAudio() {
-  if (audioUnlocked) return;
-
-  try {
-    ribbonSound.muted = true;
-    ribbonSound.currentTime = 0;
-
-    const playPromise = ribbonSound.play();
-
-    if (playPromise && typeof playPromise.then === "function") {
-      playPromise
-        .then(() => {
-          ribbonSound.pause();
-          ribbonSound.currentTime = 0;
-          ribbonSound.muted = false;
-          audioUnlocked = true;
-        })
-        .catch((err) => {
-          console.warn("Audio unlock failed:", err);
-          ribbonSound.muted = false;
-        });
-    } else {
-      ribbonSound.pause();
-      ribbonSound.currentTime = 0;
-      ribbonSound.muted = false;
-      audioUnlocked = true;
-    }
-  } catch (err) {
-    console.warn("Audio unlock error:", err);
-    ribbonSound.muted = false;
-  }
-}
-
-/* =========================
    랜덤 구슬 색상
 ========================= */
 function getRandomRibbonColor() {
@@ -313,39 +225,6 @@ function getRandomRibbonColor() {
     )}%)`,
   };
 }
-
-// function getRandomRibbonColor() {
-//   const isWhiteFamily = Math.random() < 0.3;
-
-//   // 이번 세션의 기준 hue 근처에서만 돌게
-//   const hueOffset = -18 + Math.random() * 36;
-//   const hue = (ACTIVE_RIBBON_HUE + hueOffset + 360) % 360;
-
-//   let saturation;
-//   let lightness;
-
-//   if (isWhiteFamily) {
-//     // 흰색 / 아주 옅은 유색
-//     saturation = 5 + Math.random() * 18;
-//     lightness = 84 + Math.random() * 12;
-//   } else {
-//     // 기준 계열 안에서 진한 색
-//     saturation = 55 + Math.random() * 28;
-//     lightness = 44 + Math.random() * 24;
-//   }
-
-//   return {
-//     base: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
-//     mid: `hsl(${hue}, ${Math.max(saturation - 8, 4)}%, ${Math.min(
-//       lightness + 10,
-//       92,
-//     )}%)`,
-//     highlight: `hsl(${hue}, ${Math.max(saturation - 16, 2)}%, ${Math.min(
-//       lightness + 24,
-//       98,
-//     )}%)`,
-//   };
-// }
 
 /* =========================
    CSV 유틸
@@ -640,7 +519,6 @@ class ManeStrand {
 
   bindToRibbon(ribbonId, segmentIndex) {
     if (this.isSegmentBound(segmentIndex)) return false;
-
     this.bindings.push({ ribbonId, segmentIndex });
     return true;
   }
@@ -1139,12 +1017,9 @@ function handleBindTap(x, y) {
    포인터 입력 처리
 ========================= */
 function beginPointer(x, y) {
-  unlockAudio();
-
   mouseX = x;
   mouseY = y;
   mouseDown = true;
-  isPointerPhysicallyDown = true;
 
   pointerStartX = x;
   pointerStartY = y;
@@ -1152,9 +1027,6 @@ function beginPointer(x, y) {
   pointerCurrentY = y;
   pointerDownTime = performance.now();
   pointerMoved = false;
-  holdTriggeredAutoRelease = false;
-
-  startHoldSoundTimer();
 }
 
 function movePointer(x, y) {
@@ -1178,16 +1050,7 @@ function endPointer(x, y, isTouch = false) {
   mouseY = y;
   pointerCurrentX = x;
   pointerCurrentY = y;
-
-  // 사용자가 실제로 손을 뗐다는 사실을 먼저 반영
-  isPointerPhysicallyDown = false;
   mouseDown = false;
-
-  if (holdTriggeredAutoRelease) {
-    clearHoldSoundTimer();
-    holdTriggeredAutoRelease = false;
-    return;
-  }
 
   const duration = performance.now() - pointerDownTime;
   const dist = Math.hypot(
@@ -1208,15 +1071,10 @@ function endPointer(x, y, isTouch = false) {
   if (isClick) {
     handleBindTap(x, y);
   }
-
-  clearHoldSoundTimer();
 }
 
 function cancelPointer() {
   mouseDown = false;
-  isPointerPhysicallyDown = false;
-  clearHoldSoundTimer();
-  holdTriggeredAutoRelease = false;
 }
 
 function getCanvasPointFromMouseEvent(e) {
@@ -1353,6 +1211,11 @@ async function init() {
   await loadSheetRows();
 
   introStartTime = performance.now();
+
+  setTimeout(() => {
+    playIntroSoundOnce();
+  }, INTRO_DELAY);
+
   animate();
 }
 
