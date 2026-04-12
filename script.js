@@ -130,11 +130,17 @@ function playRibbonSound() {
   }
 }
 
-function forceReleasePointerAfterHold() {
-  mouseDown = false;
+function forceReleasePointerAfterHoldWhenAudioEnds() {
   pointerMoved = true;
   holdTriggeredAutoRelease = true;
   clearHoldSoundTimer();
+
+  const releasePointer = () => {
+    mouseDown = false;
+    ribbonSound.removeEventListener("ended", releasePointer);
+  };
+
+  ribbonSound.addEventListener("ended", releasePointer);
 }
 
 function startHoldSoundTimer() {
@@ -146,7 +152,7 @@ function startHoldSoundTimer() {
     if (mouseDown && !holdSoundPlayed) {
       playRibbonSound();
       holdSoundPlayed = true;
-      forceReleasePointerAfterHold();
+      forceReleasePointerAfterHoldWhenAudioEnds();
     }
   }, HOLD_SOUND_DELAY);
 }
@@ -169,8 +175,8 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 110;
-const POINTER_FORCE_MULTIPLIER = 30;
+const POINTER_INFLUENCE_RADIUS = 100;
+const POINTER_FORCE_MULTIPLIER = 27;
 
 const POINTER_SEGMENT_PULL_RADIUS = 70;
 const POINTER_SEGMENT_FALLOFF = 1.8;
@@ -259,14 +265,6 @@ function getRandomRibbonColor() {
     )}%)`,
   };
 }
-
-// function getRandomRibbonColor() {
-//   return {
-//     base: "rgb(10, 10, 10)",
-//     mid: "rgb(35, 35, 35)",
-//     highlight: "rgb(90, 90, 90)",
-//   };
-// }
 
 /* =========================
    CSV 유틸
@@ -738,7 +736,7 @@ class ManeStrand {
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
     gradient.addColorStop(0.1, "rgb(255, 186, 192)");
-    gradient.addColorStop(0.5, "rgb(160, 0, 16)");
+    gradient.addColorStop(0.5, "rgb(160, 0, 0)");
     gradient.addColorStop(0.85, "rgb(127, 0, 11)");
     gradient.addColorStop(1, "rgb(62, 0, 4)");
 
@@ -1062,7 +1060,6 @@ function endPointer(x, y, isTouch = false) {
   pointerCurrentY = y;
 
   if (holdTriggeredAutoRelease) {
-    mouseDown = false;
     clearHoldSoundTimer();
     holdTriggeredAutoRelease = false;
     return;
