@@ -738,7 +738,7 @@ class ManeStrand {
 
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
     gradient.addColorStop(0.1, "rgb(255, 186, 192)");
-    gradient.addColorStop(0.5, "rgb(160, 0, 0)");
+    gradient.addColorStop(0.5, "rgb(160, 0, 16)");
     gradient.addColorStop(0.85, "rgb(127, 0, 11)");
     gradient.addColorStop(1, "rgb(62, 0, 4)");
 
