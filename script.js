@@ -503,7 +503,7 @@ function updateHorseImageRect() {
 ========================= */
 function resizeCanvas() {
   const { width: cssWidth, height: cssHeight } = getViewportSize();
-  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
+  const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2.5));
 
   canvas.style.width = `${cssWidth}px`;
   canvas.style.height = `${cssHeight}px`;
