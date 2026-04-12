@@ -67,7 +67,7 @@ const CORNER_TEXT_LEFT = 24;
 const CORNER_TEXT_BOTTOM = 24;
 
 const LETTER_TEXT_COLOR = "rgba(255, 168, 168, 0.95)";
-const LETTER_ENG_TEXT_COLOR = "rgba(255, 168, 168, 0.72)";
+const LETTER_ENG_TEXT_COLOR = "rgba(255, 168, 168, 0.95)";
 
 const LETTER_TEXT_FONT_FAMILY = '"MyLocalFont", serif';
 const LETTER_ENG_FONT_FAMILY = '"MyEnglishFont", serif';
@@ -75,14 +75,14 @@ const LETTER_ENG_FONT_FAMILY = '"MyEnglishFont", serif';
 const LETTER_TEXT_WEIGHT = "150";
 const LETTER_ENG_TEXT_WEIGHT = "400";
 
-const LETTER_TEXT_SIZE_RATIO = 0.013;
-const LETTER_ENG_TEXT_SIZE_RATIO = 0.008;
+const LETTER_TEXT_SIZE_RATIO = 0.01;
+const LETTER_ENG_TEXT_SIZE_RATIO = 0.015;
 
 const LETTER_TEXT_START_OFFSET = 40;
 
 // 한글 / 영문 각각 뿌리선 offset
-const LETTER_ROOT_OFFSET_SCALE = 0.45;
-const LETTER_ENG_ROOT_OFFSET_SCALE = 0.65;
+const LETTER_ROOT_OFFSET_SCALE = 0.65;
+const LETTER_ENG_ROOT_OFFSET_SCALE = 0.45;
 
 // 한글 / 영문 각각 글자 간격
 const LETTER_VERTICAL_SPACING_SCALE = 1.15;
@@ -753,12 +753,12 @@ class ManeStrand {
 ========================= */
 function getLetterFontSize() {
   const { width: viewWidth } = getViewSize();
-  return Math.max(24, viewWidth * LETTER_TEXT_SIZE_RATIO);
+  return Math.max(20, viewWidth * LETTER_TEXT_SIZE_RATIO);
 }
 
 function getEngFontSize() {
   const { width: viewWidth } = getViewSize();
-  return Math.max(18, viewWidth * LETTER_ENG_TEXT_SIZE_RATIO);
+  return Math.max(20, viewWidth * LETTER_ENG_TEXT_SIZE_RATIO);
 }
 
 function setRootTextStyle(type = "ko") {
