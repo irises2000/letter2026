@@ -17,8 +17,8 @@ const MANE_ROOT_JITTER = 3;
 /* =========================
    인트로 애니메이션 설정
 ========================= */
-const INTRO_DELAY = 700; // ms, 배경만 먼저 보여주는 시간
-const INTRO_DURATION = 1500; // ms
+const INTRO_DELAY = 700;
+const INTRO_DURATION = 1500;
 let introStartTime = 0;
 
 /* =========================
@@ -29,18 +29,10 @@ const horseBgImage = new Image();
 horseBgImage.src = HORSE_BG_SRC;
 let horseBgLoaded = false;
 
-/*
-  말 이미지 내부 기준 비율값
-  이미지가 현재 화면에서 어떻게 crop되든,
-  실제 draw된 rect 기준으로 이 비율 위치에 spine이 붙음.
-*/
 const SPINE_X_RATIO = 0.11;
 const SPINE_TOP_Y_RATIO = 0.35;
 const SPINE_BOTTOM_Y_RATIO = 1.0;
 
-/*
-  현재 화면에서 실제로 그려진 말 이미지 영역
-*/
 let horseImageRect = {
   x: 0,
   y: 0,
@@ -87,11 +79,9 @@ const LETTER_ENG_TEXT_SIZE_RATIO = 0.015;
 
 const LETTER_TEXT_START_OFFSET = 40;
 
-// 한글 / 영문 각각 뿌리선 offset
 const LETTER_ROOT_OFFSET_SCALE = 0.65;
 const LETTER_ENG_ROOT_OFFSET_SCALE = 0.45;
 
-// 한글 / 영문 각각 글자 간격
 const LETTER_VERTICAL_SPACING_SCALE = 1.15;
 const LETTER_ENG_VERTICAL_SPACING_SCALE = 1.2;
 
@@ -111,29 +101,96 @@ const BEAD_RADIUS = 8;
 const MAX_BIND_COUNT = 40;
 
 /* =========================
-   사운드 설정
+   사운드 설정 (Web Audio API)
 ========================= */
-const ribbonSound = new Audio("./horse.mp3");
-ribbonSound.preload = "auto";
-
 const HOLD_SOUND_DELAY = 2000;
 let holdSoundTimer = null;
 let holdSoundPlayed = false;
 let holdTriggeredAutoRelease = false;
 
-function playRibbonSound() {
-  try {
-    ribbonSound.muted = false;
-    ribbonSound.currentTime = 0;
+let audioUnlocked = false;
+let audioContext = null;
+let horseAudioBuffer = null;
+let activeHorseSource = null;
 
-    const playPromise = ribbonSound.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch((err) => {
-        console.warn("Sound play failed:", err);
-      });
+async function setupAudio() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      console.warn("Web Audio API is not supported in this browser.");
+      return;
     }
+
+    audioContext = new AudioContextClass();
+
+    const res = await fetch("./horse.mp3");
+    if (!res.ok) {
+      throw new Error(`Failed to load horse.mp3: ${res.status}`);
+    }
+
+    const arrayBuffer = await res.arrayBuffer();
+    horseAudioBuffer = await audioContext.decodeAudioData(arrayBuffer);
   } catch (err) {
-    console.warn("Sound error:", err);
+    console.warn("Audio setup failed:", err);
+  }
+}
+
+async function unlockAudio() {
+  if (!audioContext) return;
+
+  try {
+    if (audioContext.state === "suspended") {
+      await audioContext.resume();
+    }
+    audioUnlocked = true;
+  } catch (err) {
+    console.warn("Audio unlock failed:", err);
+  }
+}
+
+function stopHorseSound() {
+  if (activeHorseSource) {
+    try {
+      activeHorseSource.onended = null;
+      activeHorseSource.stop(0);
+    } catch (err) {
+      // ignore
+    }
+    activeHorseSource = null;
+  }
+}
+
+function playRibbonSound() {
+  if (!audioContext || !horseAudioBuffer || !audioUnlocked) {
+    console.warn("Audio not ready yet.");
+    return false;
+  }
+
+  try {
+    stopHorseSound();
+
+    const source = audioContext.createBufferSource();
+    const gainNode = audioContext.createGain();
+
+    source.buffer = horseAudioBuffer;
+    gainNode.gain.value = 1.0;
+
+    source.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+
+    source.start(0);
+    activeHorseSource = source;
+
+    source.onended = () => {
+      if (activeHorseSource === source) {
+        activeHorseSource = null;
+      }
+    };
+
+    return true;
+  } catch (err) {
+    console.warn("Sound play failed:", err);
+    return false;
   }
 }
 
@@ -142,17 +199,19 @@ function forceReleasePointerAfterHoldWhenAudioEnds() {
   holdTriggeredAutoRelease = true;
   clearHoldSoundTimer();
 
-  const releasePointer = () => {
-    // 아직도 실제로 누르고 있는 경우에만 자동 해제
+  const sourceAtTrigger = activeHorseSource;
+  if (!sourceAtTrigger) return;
+
+  sourceAtTrigger.onended = () => {
+    if (activeHorseSource === sourceAtTrigger) {
+      activeHorseSource = null;
+    }
+
     if (isPointerPhysicallyDown) {
       mouseDown = false;
       isPointerPhysicallyDown = false;
     }
-
-    ribbonSound.removeEventListener("ended", releasePointer);
   };
-
-  ribbonSound.addEventListener("ended", releasePointer);
 }
 
 function startHoldSoundTimer() {
@@ -161,9 +220,10 @@ function startHoldSoundTimer() {
   holdTriggeredAutoRelease = false;
 
   holdSoundTimer = setTimeout(() => {
-    // 실제로 아직 누르고 있을 때만 발동
     if (mouseDown && isPointerPhysicallyDown && !holdSoundPlayed) {
-      playRibbonSound();
+      const played = playRibbonSound();
+      if (!played) return;
+
       holdSoundPlayed = true;
       forceReleasePointerAfterHoldWhenAudioEnds();
     }
@@ -223,8 +283,6 @@ let pointerCurrentY = 0;
 let pointerDownTime = 0;
 let pointerMoved = false;
 
-let audioUnlocked = false;
-
 let isPointerPhysicallyDown = false;
 
 const ACTIVE_RIBBON_HUE = Math.random() * 360;
@@ -261,42 +319,6 @@ function getTextIntroAlpha() {
 }
 
 /* =========================
-   아이폰 오디오 이슈
-========================= */
-function unlockAudio() {
-  if (audioUnlocked) return;
-
-  try {
-    ribbonSound.muted = true;
-    ribbonSound.currentTime = 0;
-
-    const playPromise = ribbonSound.play();
-
-    if (playPromise && typeof playPromise.then === "function") {
-      playPromise
-        .then(() => {
-          ribbonSound.pause();
-          ribbonSound.currentTime = 0;
-          ribbonSound.muted = false;
-          audioUnlocked = true;
-        })
-        .catch((err) => {
-          console.warn("Audio unlock failed:", err);
-          ribbonSound.muted = false;
-        });
-    } else {
-      ribbonSound.pause();
-      ribbonSound.currentTime = 0;
-      ribbonSound.muted = false;
-      audioUnlocked = true;
-    }
-  } catch (err) {
-    console.warn("Audio unlock error:", err);
-    ribbonSound.muted = false;
-  }
-}
-
-/* =========================
    랜덤 구슬 색상
 ========================= */
 function getRandomRibbonColor() {
@@ -313,39 +335,6 @@ function getRandomRibbonColor() {
     )}%)`,
   };
 }
-
-// function getRandomRibbonColor() {
-//   const isWhiteFamily = Math.random() < 0.3;
-
-//   // 이번 세션의 기준 hue 근처에서만 돌게
-//   const hueOffset = -18 + Math.random() * 36;
-//   const hue = (ACTIVE_RIBBON_HUE + hueOffset + 360) % 360;
-
-//   let saturation;
-//   let lightness;
-
-//   if (isWhiteFamily) {
-//     // 흰색 / 아주 옅은 유색
-//     saturation = 5 + Math.random() * 18;
-//     lightness = 84 + Math.random() * 12;
-//   } else {
-//     // 기준 계열 안에서 진한 색
-//     saturation = 55 + Math.random() * 28;
-//     lightness = 44 + Math.random() * 24;
-//   }
-
-//   return {
-//     base: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
-//     mid: `hsl(${hue}, ${Math.max(saturation - 8, 4)}%, ${Math.min(
-//       lightness + 10,
-//       92,
-//     )}%)`,
-//     highlight: `hsl(${hue}, ${Math.max(saturation - 16, 2)}%, ${Math.min(
-//       lightness + 24,
-//       98,
-//     )}%)`,
-//   };
-// }
 
 /* =========================
    CSV 유틸
@@ -1179,7 +1168,6 @@ function endPointer(x, y, isTouch = false) {
   pointerCurrentX = x;
   pointerCurrentY = y;
 
-  // 사용자가 실제로 손을 뗐다는 사실을 먼저 반영
   isPointerPhysicallyDown = false;
   mouseDown = false;
 
@@ -1308,7 +1296,6 @@ function animate() {
   const textAlpha = getTextIntroAlpha();
 
   drawHorseBackground();
-
   drawSelectedLetterOnSpine(textAlpha);
   drawCornerText(textAlpha);
 
@@ -1350,6 +1337,7 @@ async function init() {
 
   drawHorseBackground();
 
+  await setupAudio();
   await loadSheetRows();
 
   introStartTime = performance.now();
