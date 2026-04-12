@@ -248,13 +248,13 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 100;
-const POINTER_FORCE_MULTIPLIER = 27;
+const POINTER_INFLUENCE_RADIUS = 90;
+const POINTER_FORCE_MULTIPLIER = 25;
 
-const POINTER_SEGMENT_PULL_RADIUS = 70;
+const POINTER_SEGMENT_PULL_RADIUS = 60;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
-const POINTER_MAX_AFFECTED_SEGMENTS = 3;
+const POINTER_MAX_AFFECTED_SEGMENTS = 2;
 
 /* =========================
    바람 설정
