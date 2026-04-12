@@ -59,8 +59,8 @@ horseBgImage.onerror = (err) => {
 /* =========================
    갈기 길이 랜덤 설정
 ========================= */
-const MANE_LENGTH_MIN_RATIO = 0.85;
-const MANE_LENGTH_MAX_RATIO = 0.85;
+const MANE_LENGTH_MIN_RATIO = 0.8;
+const MANE_LENGTH_MAX_RATIO = 0.8;
 
 /* =========================
    텍스트 설정
