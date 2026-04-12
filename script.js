@@ -109,9 +109,10 @@ const MAX_BIND_COUNT = 40;
 const ribbonSound = new Audio("./horse.mp3");
 ribbonSound.preload = "auto";
 
-const HOLD_SOUND_DELAY = 2500;
+const HOLD_SOUND_DELAY = 2000;
 let holdSoundTimer = null;
 let holdSoundPlayed = false;
+let holdTriggeredAutoRelease = false;
 
 function playRibbonSound() {
   try {
@@ -129,14 +130,23 @@ function playRibbonSound() {
   }
 }
 
+function forceReleasePointerAfterHold() {
+  mouseDown = false;
+  pointerMoved = true;
+  holdTriggeredAutoRelease = true;
+  clearHoldSoundTimer();
+}
+
 function startHoldSoundTimer() {
   clearHoldSoundTimer();
   holdSoundPlayed = false;
+  holdTriggeredAutoRelease = false;
 
   holdSoundTimer = setTimeout(() => {
     if (mouseDown && !holdSoundPlayed) {
       playRibbonSound();
       holdSoundPlayed = true;
+      forceReleasePointerAfterHold();
     }
   }, HOLD_SOUND_DELAY);
 }
@@ -159,10 +169,10 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 100;
-const POINTER_FORCE_MULTIPLIER = 27;
+const POINTER_INFLUENCE_RADIUS = 110;
+const POINTER_FORCE_MULTIPLIER = 30;
 
-const POINTER_SEGMENT_PULL_RADIUS = 55;
+const POINTER_SEGMENT_PULL_RADIUS = 70;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
 const POINTER_MAX_AFFECTED_SEGMENTS = 3;
@@ -249,6 +259,14 @@ function getRandomRibbonColor() {
     )}%)`,
   };
 }
+
+// function getRandomRibbonColor() {
+//   return {
+//     base: "rgb(10, 10, 10)",
+//     mid: "rgb(35, 35, 35)",
+//     highlight: "rgb(90, 90, 90)",
+//   };
+// }
 
 /* =========================
    CSV 유틸
@@ -721,7 +739,8 @@ class ManeStrand {
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
     gradient.addColorStop(0.1, "rgb(255, 186, 192)");
     gradient.addColorStop(0.5, "rgb(160, 0, 0)");
-    gradient.addColorStop(1, "rgb(127, 0, 11)");
+    gradient.addColorStop(0.85, "rgb(127, 0, 11)");
+    gradient.addColorStop(1, "rgb(62, 0, 4)");
 
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 2;
@@ -1015,6 +1034,7 @@ function beginPointer(x, y) {
   pointerCurrentY = y;
   pointerDownTime = performance.now();
   pointerMoved = false;
+  holdTriggeredAutoRelease = false;
 
   startHoldSoundTimer();
 }
@@ -1040,6 +1060,13 @@ function endPointer(x, y, isTouch = false) {
   mouseY = y;
   pointerCurrentX = x;
   pointerCurrentY = y;
+
+  if (holdTriggeredAutoRelease) {
+    mouseDown = false;
+    clearHoldSoundTimer();
+    holdTriggeredAutoRelease = false;
+    return;
+  }
 
   const duration = performance.now() - pointerDownTime;
   const dist = Math.hypot(
@@ -1068,6 +1095,7 @@ function endPointer(x, y, isTouch = false) {
 function cancelPointer() {
   mouseDown = false;
   clearHoldSoundTimer();
+  holdTriggeredAutoRelease = false;
 }
 
 function getCanvasPointFromMouseEvent(e) {
@@ -1132,7 +1160,8 @@ canvas.addEventListener(
     e.preventDefault();
     const touch = e.touches[0];
     if (!touch) return;
-    movePointer(...Object.values(getCanvasPointFromTouch(touch)));
+    const { x, y } = getCanvasPointFromTouch(touch);
+    movePointer(x, y);
   },
   { passive: false },
 );
