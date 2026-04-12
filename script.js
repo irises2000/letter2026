@@ -89,65 +89,87 @@ const BEAD_RADIUS = 8;
 const MAX_BIND_COUNT = 40;
 
 /* =========================
-   사운드 설정 (Web Audio API — iOS 호환)
-   -------------------------------------------------------
-   iOS Safari 핵심 규칙:
-   1. AudioContext 생성 & resume()은 반드시 user gesture
-      동기 콜스택 안에서 호출 (beginPointer 내부)
-   2. mp3 fetch는 앱 시작 시 미리 해두되,
-      decodeAudioData는 context가 running 된 뒤에만 실행
-   3. onended 대신 AudioContext.currentTime 기반 setTimeout으로
-      자동 해제 → iOS Safari onended 불발 버그 우회
+   사운드 설정 (iOS unlock 보강)
 ========================= */
 let audioCtx = null;
 let audioBuffer = null;
 let audioReady = false;
 let audioDecoding = false;
 let audioRawBuffer = null;
+let audioUnlocked = false;
+let audioPrefetchStarted = false;
+let audioPrefetchPromise = null;
 
-// 앱 시작 시 mp3 바이너리만 미리 fetch (디코딩은 첫 터치 후)
-async function prefetchAudioRaw() {
-  try {
-    const res = await fetch("./horse.mp3");
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    audioRawBuffer = await res.arrayBuffer();
-  } catch (err) {
-    console.warn("Audio prefetch failed:", err);
-  }
+function getAudioContextClass() {
+  return window.AudioContext || window.webkitAudioContext || null;
 }
 
-// 첫 터치의 동기 콜스택 안에서 호출 → iOS context 잠금 해제
-function createAndResumeAudioContext() {
-  if (audioCtx) {
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
+// mp3 바이너리 미리 fetch
+function prefetchAudioRaw() {
+  if (audioPrefetchStarted) return audioPrefetchPromise;
+  audioPrefetchStarted = true;
+
+  audioPrefetchPromise = (async () => {
+    try {
+      const res = await fetch("./horse.mp3");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      audioRawBuffer = await res.arrayBuffer();
+    } catch (err) {
+      console.warn("Audio prefetch failed:", err);
     }
-    return;
-  }
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
-  } catch (err) {
-    console.warn("AudioContext creation failed:", err);
-  }
+  })();
+
+  return audioPrefetchPromise;
 }
 
-// context가 running 상태가 된 뒤 buffer 디코딩
-async function decodeAudioIfReady() {
-  if (audioReady || audioDecoding || !audioCtx || !audioRawBuffer) return;
-  if (audioCtx.state !== "running") return;
-
-  audioDecoding = true;
+// iOS 핵심: user gesture 안에서 context resume + 무음 buffer 실제 재생
+async function unlockAudio() {
   try {
-    // decodeAudioData는 ArrayBuffer를 소비하므로 slice로 복사본 전달
-    audioBuffer = await audioCtx.decodeAudioData(audioRawBuffer.slice(0));
-    audioReady = true;
+    const AudioContextClass = getAudioContextClass();
+    if (!AudioContextClass) return false;
+
+    if (!audioCtx) {
+      audioCtx = new AudioContextClass();
+    }
+
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+
+    if (!audioUnlocked && audioCtx.state === "running") {
+      const silentBuffer = audioCtx.createBuffer(1, 1, 22050);
+      const silentSource = audioCtx.createBufferSource();
+      silentSource.buffer = silentBuffer;
+      silentSource.connect(audioCtx.destination);
+      silentSource.start(0);
+      audioUnlocked = true;
+    }
+
+    if (!audioRawBuffer) {
+      await prefetchAudioRaw();
+    }
+
+    if (
+      !audioReady &&
+      !audioDecoding &&
+      audioRawBuffer &&
+      audioCtx.state === "running"
+    ) {
+      audioDecoding = true;
+      try {
+        audioBuffer = await audioCtx.decodeAudioData(audioRawBuffer.slice(0));
+        audioReady = true;
+      } catch (err) {
+        console.warn("Audio decode failed:", err);
+      } finally {
+        audioDecoding = false;
+      }
+    }
+
+    return audioCtx.state === "running";
   } catch (err) {
-    console.warn("Audio decode failed:", err);
-  } finally {
-    audioDecoding = false;
+    console.warn("unlockAudio failed:", err);
+    return false;
   }
 }
 
@@ -164,22 +186,35 @@ function handleSoundEnded() {
 }
 
 function playRibbonSound() {
-  if (!audioCtx || !audioBuffer || !audioReady) return;
+  if (
+    !audioCtx ||
+    !audioBuffer ||
+    !audioReady ||
+    audioCtx.state !== "running"
+  ) {
+    return false;
+  }
 
   try {
     const source = audioCtx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(audioCtx.destination);
+
+    const gainNode = audioCtx.createGain();
+    gainNode.gain.value = 1;
+
+    source.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
     source.start(0);
 
-    // onended는 iOS에서 발화 안 되는 경우가 있어서
-    // duration 기반 setTimeout으로 보조 (먼저 온 쪽이 처리)
     const safetyMs = (audioBuffer.duration + 0.15) * 1000;
     setTimeout(handleSoundEnded, safetyMs);
     source.onended = handleSoundEnded;
+
+    return true;
   } catch (err) {
     console.warn("Sound play failed:", err);
     handleSoundEnded();
+    return false;
   }
 }
 
@@ -195,30 +230,27 @@ function forceReleasePointerAfterHoldWhenAudioEnds() {
   pointerMoved = true;
   holdTriggeredAutoRelease = true;
   clearHoldSoundTimer();
-  // 실제 해제는 handleSoundEnded()에서 처리
 }
 
 function startHoldSoundTimer() {
   clearHoldSoundTimer();
   holdSoundPlayed = false;
   holdTriggeredAutoRelease = false;
-  soundEndedHandled = false; // 매 홀드마다 초기화
+  soundEndedHandled = false;
 
   holdSoundTimer = setTimeout(async () => {
     if (!mouseDown || !isPointerPhysicallyDown || holdSoundPlayed) return;
 
-    // context가 아직 suspended면 한 번 더 resume 시도
-    if (audioCtx && audioCtx.state === "suspended") {
-      try {
-        await audioCtx.resume();
-      } catch (_) {}
-    }
-    // buffer 디코딩이 아직 안 됐으면 여기서 시도
+    await unlockAudio();
+
     if (!audioReady) {
-      await decodeAudioIfReady();
+      console.warn("Audio not ready yet");
+      return;
     }
 
-    playRibbonSound();
+    const played = playRibbonSound();
+    if (!played) return;
+
     holdSoundPlayed = true;
     forceReleasePointerAfterHoldWhenAudioEnds();
   }, HOLD_SOUND_DELAY);
@@ -319,7 +351,10 @@ function getRandomRibbonColor() {
   return {
     base: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
     mid: `hsl(${hue}, ${saturation}%, ${Math.min(lightness + 12, 82)}%)`,
-    highlight: `hsl(${hue}, ${Math.max(saturation - 10, 30)}%, ${Math.min(lightness + 28, 92)}%)`,
+    highlight: `hsl(${hue}, ${Math.max(saturation - 10, 30)}%, ${Math.min(
+      lightness + 28,
+      92,
+    )}%)`,
   };
 }
 
@@ -997,11 +1032,7 @@ function handleBindTap(x, y) {
    포인터 입력 처리
 ========================= */
 function beginPointer(x, y) {
-  // ★ iOS 필수: user gesture 동기 콜스택 안에서 AudioContext 생성/resume
-  createAndResumeAudioContext();
-
-  // context가 running 상태면 buffer 디코딩 시작 (비동기, 블로킹 없음)
-  decodeAudioIfReady();
+  unlockAudio();
 
   mouseX = x;
   mouseY = y;
@@ -1194,9 +1225,7 @@ async function init() {
 
   drawHorseBackground();
 
-  // mp3 바이너리만 미리 fetch (디코딩은 첫 터치 후 — iOS 정책 준수)
   await prefetchAudioRaw();
-
   await loadSheetRows();
 
   introStartTime = performance.now();
