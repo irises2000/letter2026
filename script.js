@@ -106,7 +106,6 @@ const MAX_BIND_COUNT = 40;
 const HOLD_SOUND_DELAY = 2000;
 let holdSoundTimer = null;
 let holdSoundPlayed = false;
-let holdTriggeredAutoRelease = false;
 
 let audioUnlocked = false;
 let audioContext = null;
@@ -194,30 +193,9 @@ function playRibbonSound() {
   }
 }
 
-function forceReleasePointerAfterHoldWhenAudioEnds() {
-  pointerMoved = true;
-  holdTriggeredAutoRelease = true;
-  clearHoldSoundTimer();
-
-  const sourceAtTrigger = activeHorseSource;
-  if (!sourceAtTrigger) return;
-
-  sourceAtTrigger.onended = () => {
-    if (activeHorseSource === sourceAtTrigger) {
-      activeHorseSource = null;
-    }
-
-    if (isPointerPhysicallyDown) {
-      mouseDown = false;
-      isPointerPhysicallyDown = false;
-    }
-  };
-}
-
 function startHoldSoundTimer() {
   clearHoldSoundTimer();
   holdSoundPlayed = false;
-  holdTriggeredAutoRelease = false;
 
   holdSoundTimer = setTimeout(() => {
     if (mouseDown && isPointerPhysicallyDown && !holdSoundPlayed) {
@@ -225,7 +203,6 @@ function startHoldSoundTimer() {
       if (!played) return;
 
       holdSoundPlayed = true;
-      forceReleasePointerAfterHoldWhenAudioEnds();
     }
   }, HOLD_SOUND_DELAY);
 }
@@ -1141,7 +1118,6 @@ function beginPointer(x, y) {
   pointerCurrentY = y;
   pointerDownTime = performance.now();
   pointerMoved = false;
-  holdTriggeredAutoRelease = false;
 
   startHoldSoundTimer();
 }
@@ -1171,12 +1147,6 @@ function endPointer(x, y, isTouch = false) {
   isPointerPhysicallyDown = false;
   mouseDown = false;
 
-  if (holdTriggeredAutoRelease) {
-    clearHoldSoundTimer();
-    holdTriggeredAutoRelease = false;
-    return;
-  }
-
   const duration = performance.now() - pointerDownTime;
   const dist = Math.hypot(
     pointerCurrentX - pointerStartX,
@@ -1204,7 +1174,6 @@ function cancelPointer() {
   mouseDown = false;
   isPointerPhysicallyDown = false;
   clearHoldSoundTimer();
-  holdTriggeredAutoRelease = false;
 }
 
 function getCanvasPointFromMouseEvent(e) {
