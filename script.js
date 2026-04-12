@@ -17,8 +17,8 @@ const MANE_ROOT_JITTER = 3;
 /* =========================
    인트로 애니메이션 설정
 ========================= */
-const INTRO_DELAY = 700;
-const INTRO_DURATION = 1500;
+const INTRO_DELAY = 700; // ms, 배경만 먼저 보여주는 시간
+const INTRO_DURATION = 1500; // ms
 let introStartTime = 0;
 
 /* =========================
@@ -29,10 +29,18 @@ const horseBgImage = new Image();
 horseBgImage.src = HORSE_BG_SRC;
 let horseBgLoaded = false;
 
+/*
+  말 이미지 내부 기준 비율값
+  이미지가 현재 화면에서 어떻게 crop되든,
+  실제 draw된 rect 기준으로 이 비율 위치에 spine이 붙음.
+*/
 const SPINE_X_RATIO = 0.11;
 const SPINE_TOP_Y_RATIO = 0.35;
 const SPINE_BOTTOM_Y_RATIO = 1.0;
 
+/*
+  현재 화면에서 실제로 그려진 말 이미지 영역
+*/
 let horseImageRect = {
   x: 0,
   y: 0,
@@ -92,40 +100,31 @@ const SHEET_CSV_URL =
 /* =========================
    리본 / 구슬 설정
 ========================= */
-const RIBBON_CAPTURE_RADIUS = 30;
+const RIBBON_CAPTURE_RADIUS = 25;
 const RIBBON_TOGGLE_RADIUS = 15;
 const RIBBON_SNAP_STRENGTH = 0.97;
-const BEAD_RADIUS = 8;
-const MAX_BIND_COUNT = 40;
+const BEAD_RADIUS = 7;
+const MAX_BIND_COUNT = 30;
 
 /* =========================
    사운드 설정
 ========================= */
 const introSound = new Audio("./horse.wav");
 introSound.preload = "auto";
-introSound.playsInline = true;
-introSound.setAttribute?.("playsinline", "");
-introSound.setAttribute?.("webkit-playsinline", "");
-
 let introSoundPlayed = false;
 
 function playIntroSoundOnce() {
   if (introSoundPlayed) return;
+  introSoundPlayed = true;
 
   try {
     introSound.currentTime = 0;
-
     const playPromise = introSound.play();
-    if (playPromise && typeof playPromise.then === "function") {
-      playPromise
-        .then(() => {
-          introSoundPlayed = true;
-        })
-        .catch((err) => {
-          console.warn("Intro sound play failed:", err);
-        });
-    } else {
-      introSoundPlayed = true;
+
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch((err) => {
+        console.warn("Intro sound play failed:", err);
+      });
     }
   } catch (err) {
     console.warn("Intro sound error:", err);
@@ -143,10 +142,10 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 /* =========================
    포인터 힘
 ========================= */
-const POINTER_INFLUENCE_RADIUS = 80;
-const POINTER_FORCE_MULTIPLIER = 25;
+const POINTER_INFLUENCE_RADIUS = 50;
+const POINTER_FORCE_MULTIPLIER = 30;
 
-const POINTER_SEGMENT_PULL_RADIUS = 50;
+const POINTER_SEGMENT_PULL_RADIUS = 40;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
 const POINTER_MAX_AFFECTED_SEGMENTS = 2;
@@ -177,6 +176,8 @@ let pointerCurrentX = 0;
 let pointerCurrentY = 0;
 let pointerDownTime = 0;
 let pointerMoved = false;
+
+const ACTIVE_RIBBON_HUE = Math.random() * 360;
 
 /* =========================
    easing / intro 유틸
@@ -213,16 +214,34 @@ function getTextIntroAlpha() {
    랜덤 구슬 색상
 ========================= */
 function getRandomRibbonColor() {
-  const hue = Math.floor(Math.random() * 360);
-  const saturation = 65 + Math.random() * 25;
-  const lightness = 35 + Math.random() * 20;
+  const isWhiteFamily = Math.random() < 0.3;
+
+  // 이번 세션의 기준 hue 근처에서만 돌게
+  const hueOffset = -18 + Math.random() * 36;
+  const hue = (ACTIVE_RIBBON_HUE + hueOffset + 360) % 360;
+
+  let saturation;
+  let lightness;
+
+  if (isWhiteFamily) {
+    // 흰색 / 아주 옅은 유색
+    saturation = 5 + Math.random() * 18;
+    lightness = 84 + Math.random() * 12;
+  } else {
+    // 기준 계열 안에서 진한 색
+    saturation = 55 + Math.random() * 28;
+    lightness = 44 + Math.random() * 24;
+  }
 
   return {
     base: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
-    mid: `hsl(${hue}, ${saturation}%, ${Math.min(lightness + 12, 82)}%)`,
-    highlight: `hsl(${hue}, ${Math.max(saturation - 10, 30)}%, ${Math.min(
-      lightness + 28,
+    mid: `hsl(${hue}, ${Math.max(saturation - 8, 4)}%, ${Math.min(
+      lightness + 10,
       92,
+    )}%)`,
+    highlight: `hsl(${hue}, ${Math.max(saturation - 16, 2)}%, ${Math.min(
+      lightness + 24,
+      98,
     )}%)`,
   };
 }
@@ -747,7 +766,7 @@ class ManeStrand {
 ========================= */
 function getLetterFontSize() {
   const { width: viewWidth } = getViewSize();
-  return Math.max(20, viewWidth * LETTER_TEXT_SIZE_RATIO);
+  return Math.max(18, viewWidth * LETTER_TEXT_SIZE_RATIO);
 }
 
 function getEngFontSize() {
@@ -1018,8 +1037,6 @@ function handleBindTap(x, y) {
    포인터 입력 처리
 ========================= */
 function beginPointer(x, y) {
-  playIntroSoundOnce();
-
   mouseX = x;
   mouseY = y;
   mouseDown = true;
@@ -1210,9 +1227,15 @@ async function init() {
   await document.fonts.ready;
 
   drawHorseBackground();
+
   await loadSheetRows();
 
   introStartTime = performance.now();
+
+  setTimeout(() => {
+    playIntroSoundOnce();
+  }, INTRO_DELAY);
+
   animate();
 }
 
