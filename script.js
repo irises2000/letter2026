@@ -227,6 +227,8 @@ let audioUnlocked = false;
 
 let isPointerPhysicallyDown = false;
 
+const ACTIVE_RIBBON_HUE = Math.random() * 360;
+
 /* =========================
    easing / intro 유틸
 ========================= */
@@ -311,6 +313,39 @@ function getRandomRibbonColor() {
     )}%)`,
   };
 }
+
+// function getRandomRibbonColor() {
+//   const isWhiteFamily = Math.random() < 0.3;
+
+//   // 이번 세션의 기준 hue 근처에서만 돌게
+//   const hueOffset = -18 + Math.random() * 36;
+//   const hue = (ACTIVE_RIBBON_HUE + hueOffset + 360) % 360;
+
+//   let saturation;
+//   let lightness;
+
+//   if (isWhiteFamily) {
+//     // 흰색 / 아주 옅은 유색
+//     saturation = 5 + Math.random() * 18;
+//     lightness = 84 + Math.random() * 12;
+//   } else {
+//     // 기준 계열 안에서 진한 색
+//     saturation = 55 + Math.random() * 28;
+//     lightness = 44 + Math.random() * 24;
+//   }
+
+//   return {
+//     base: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
+//     mid: `hsl(${hue}, ${Math.max(saturation - 8, 4)}%, ${Math.min(
+//       lightness + 10,
+//       92,
+//     )}%)`,
+//     highlight: `hsl(${hue}, ${Math.max(saturation - 16, 2)}%, ${Math.min(
+//       lightness + 24,
+//       98,
+//     )}%)`,
+//   };
+// }
 
 /* =========================
    CSV 유틸
