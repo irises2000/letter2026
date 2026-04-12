@@ -98,7 +98,7 @@ const SHEET_CSV_URL =
    리본 / 구슬 설정
 ========================= */
 const RIBBON_CAPTURE_RADIUS = 30;
-const RIBBON_TOGGLE_RADIUS = 12;
+const RIBBON_TOGGLE_RADIUS = 15;
 const RIBBON_SNAP_STRENGTH = 0.97;
 const BEAD_RADIUS = 8;
 const MAX_BIND_COUNT = 40;
@@ -464,7 +464,7 @@ function initManes() {
   manes = [];
 
   const layout = getLayoutValues();
-  const spacing = 2;
+  const spacing = 1.5;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
