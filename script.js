@@ -15,6 +15,12 @@ const THICK_PORTION = 0.6;
 const MANE_ROOT_JITTER = 3;
 
 /* =========================
+   인트로 애니메이션 설정
+========================= */
+const INTRO_DURATION = 1800; // ms
+let introStartTime = 0;
+
+/* =========================
    배경 말 이미지 설정
 ========================= */
 const HORSE_BG_SRC = "./redhorse11.png";
@@ -136,7 +142,12 @@ function forceReleasePointerAfterHoldWhenAudioEnds() {
   clearHoldSoundTimer();
 
   const releasePointer = () => {
-    mouseDown = false;
+    // 아직도 실제로 누르고 있는 경우에만 자동 해제
+    if (isPointerPhysicallyDown) {
+      mouseDown = false;
+      isPointerPhysicallyDown = false;
+    }
+
     ribbonSound.removeEventListener("ended", releasePointer);
   };
 
@@ -149,7 +160,8 @@ function startHoldSoundTimer() {
   holdTriggeredAutoRelease = false;
 
   holdSoundTimer = setTimeout(() => {
-    if (mouseDown && !holdSoundPlayed) {
+    // 실제로 아직 누르고 있을 때만 발동
+    if (mouseDown && isPointerPhysicallyDown && !holdSoundPlayed) {
       playRibbonSound();
       holdSoundPlayed = true;
       forceReleasePointerAfterHoldWhenAudioEnds();
@@ -211,6 +223,39 @@ let pointerDownTime = 0;
 let pointerMoved = false;
 
 let audioUnlocked = false;
+
+let isPointerPhysicallyDown = false;
+
+/* =========================
+   easing / intro 유틸
+========================= */
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function getIntroProgress() {
+  if (!introStartTime) return 0;
+  const raw = clamp(
+    (performance.now() - introStartTime) / INTRO_DURATION,
+    0,
+    1,
+  );
+  return easeOutCubic(raw);
+}
+
+function getTextIntroAlpha() {
+  const p = getIntroProgress();
+  const delayed = clamp((p - 0.58) / 0.42, 0, 1);
+  return easeInOutCubic(delayed);
+}
 
 /* =========================
    아이폰 오디오 이슈
@@ -525,9 +570,6 @@ class ManeStrand {
     this.windSpeed = 0.04 + Math.random() * 0.02;
     this.bindings = [];
 
-    this.rootColor = "rgba(255, 0, 0, 0)";
-    this.tipColor = "rgba(196, 30, 58, 1)";
-
     for (let i = 0; i <= this.segments; i++) {
       const px = x + i * this.segmentLength * dirX;
       const py = y + i * this.segmentLength * dirY;
@@ -717,23 +759,60 @@ class ManeStrand {
     }
   }
 
-  draw() {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(this.points[0].x, this.points[0].y);
+  draw(growthProgress = 1) {
+    const gp = clamp(growthProgress, 0, 1);
+    if (gp <= 0) return;
 
-    for (let i = 1; i < this.points.length - 1; i++) {
-      const xc = (this.points[i].x + this.points[i + 1].x) / 2;
-      const yc = (this.points[i].y + this.points[i + 1].y) / 2;
-      ctx.quadraticCurveTo(this.points[i].x, this.points[i].y, xc, yc);
+    const visibleLength = this.segmentLength * this.segments * gp;
+    const fullSegments = Math.floor(visibleLength / this.segmentLength);
+    const partialT = visibleLength / this.segmentLength - fullSegments;
+
+    const visiblePoints = [];
+    visiblePoints.push({
+      x: this.points[0].x,
+      y: this.points[0].y,
+    });
+
+    const maxWholeIndex = Math.min(fullSegments, this.segments);
+
+    for (let i = 1; i <= maxWholeIndex; i++) {
+      visiblePoints.push({
+        x: this.points[i].x,
+        y: this.points[i].y,
+      });
     }
 
-    const last = this.points[this.points.length - 1];
-    ctx.lineTo(last.x, last.y);
+    if (maxWholeIndex < this.segments && partialT > 0) {
+      const a = this.points[maxWholeIndex];
+      const b = this.points[maxWholeIndex + 1];
 
-    const first = this.points[0];
+      visiblePoints.push({
+        x: a.x + (b.x - a.x) * partialT,
+        y: a.y + (b.y - a.y) * partialT,
+      });
+    }
+
+    if (visiblePoints.length < 2) return;
+
+    const first = visiblePoints[0];
+    const last = visiblePoints[visiblePoints.length - 1];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+
+    if (visiblePoints.length === 2) {
+      ctx.lineTo(last.x, last.y);
+    } else {
+      for (let i = 1; i < visiblePoints.length - 1; i++) {
+        const xc = (visiblePoints[i].x + visiblePoints[i + 1].x) / 2;
+        const yc = (visiblePoints[i].y + visiblePoints[i + 1].y) / 2;
+        ctx.quadraticCurveTo(visiblePoints[i].x, visiblePoints[i].y, xc, yc);
+      }
+      ctx.lineTo(last.x, last.y);
+    }
+
     const gradient = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
-
     gradient.addColorStop(0, "rgba(196, 30, 58, 0)");
     gradient.addColorStop(0.1, "rgb(255, 186, 192)");
     gradient.addColorStop(0.5, "rgb(160, 0, 0)");
@@ -847,19 +926,23 @@ function drawTextAlongRootCentered(text, type = "ko") {
   }
 }
 
-function drawSelectedLetterOnSpine() {
-  if (!selectedLetterRow) return;
+function drawSelectedLetterOnSpine(alpha = 1) {
+  if (!selectedLetterRow || alpha <= 0) return;
 
+  ctx.save();
+  ctx.globalAlpha = alpha;
   drawTextAlongRootCentered(selectedLetterRow.letter || "", "ko");
   drawTextAlongRootCentered(selectedLetterRow.eng || "", "eng");
+  ctx.restore();
 }
 
-function drawCornerText() {
-  if (!CORNER_TEXT) return;
+function drawCornerText(alpha = 1) {
+  if (!CORNER_TEXT || alpha <= 0) return;
 
   const { height: viewHeight } = getViewSize();
 
   ctx.save();
+  ctx.globalAlpha = alpha;
   ctx.font = `${CORNER_TEXT_WEIGHT} ${CORNER_TEXT_SIZE}px ${CORNER_TEXT_FONT_FAMILY}`;
   ctx.fillStyle = CORNER_TEXT_COLOR;
   ctx.textAlign = "left";
@@ -1025,6 +1108,7 @@ function beginPointer(x, y) {
   mouseX = x;
   mouseY = y;
   mouseDown = true;
+  isPointerPhysicallyDown = true;
 
   pointerStartX = x;
   pointerStartY = y;
@@ -1059,6 +1143,10 @@ function endPointer(x, y, isTouch = false) {
   pointerCurrentX = x;
   pointerCurrentY = y;
 
+  // 사용자가 실제로 손을 뗐다는 사실을 먼저 반영
+  isPointerPhysicallyDown = false;
+  mouseDown = false;
+
   if (holdTriggeredAutoRelease) {
     clearHoldSoundTimer();
     holdTriggeredAutoRelease = false;
@@ -1085,12 +1173,12 @@ function endPointer(x, y, isTouch = false) {
     handleBindTap(x, y);
   }
 
-  mouseDown = false;
   clearHoldSoundTimer();
 }
 
 function cancelPointer() {
   mouseDown = false;
+  isPointerPhysicallyDown = false;
   clearHoldSoundTimer();
   holdTriggeredAutoRelease = false;
 }
@@ -1180,13 +1268,17 @@ canvas.addEventListener("touchcancel", () => {
    렌더 루프
 ========================= */
 function animate() {
+  const introProgress = getIntroProgress();
+  const textAlpha = getTextIntroAlpha();
+
   drawHorseBackground();
-  drawSelectedLetterOnSpine();
-  drawCornerText();
+
+  drawSelectedLetterOnSpine(textAlpha);
+  drawCornerText(textAlpha);
 
   manes.forEach((mane) => {
     mane.update(mouseX, mouseY, mouseDown);
-    mane.draw();
+    mane.draw(introProgress);
   });
 
   drawRibbons();
@@ -1223,6 +1315,8 @@ async function init() {
   drawHorseBackground();
 
   await loadSheetRows();
+
+  introStartTime = performance.now();
   animate();
 }
 
