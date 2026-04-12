@@ -113,7 +113,7 @@ const MAX_BIND_COUNT = 40;
 /* =========================
    사운드 설정
 ========================= */
-const ribbonSound = new Audio("./horse.mp3");
+const ribbonSound = new Audio("./horse.wav");
 ribbonSound.preload = "auto";
 
 const HOLD_SOUND_DELAY = 2000;
