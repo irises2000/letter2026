@@ -33,17 +33,11 @@ const SPINE_X_RATIO = 0.11;
 const SPINE_TOP_Y_RATIO = 0.35;
 const SPINE_BOTTOM_Y_RATIO = 1.0;
 
-let horseImageRect = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0,
-};
+let horseImageRect = { x: 0, y: 0, width: 0, height: 0 };
 
 horseBgImage.onload = () => {
   horseBgLoaded = true;
 };
-
 horseBgImage.onerror = (err) => {
   console.warn("Horse background image failed to load:", err);
 };
@@ -67,21 +61,15 @@ const CORNER_TEXT_BOTTOM = 24;
 
 const LETTER_TEXT_COLOR = "rgba(255, 168, 168, 0.95)";
 const LETTER_ENG_TEXT_COLOR = "rgba(255, 168, 168, 0.95)";
-
 const LETTER_TEXT_FONT_FAMILY = '"MyLocalFont", serif';
 const LETTER_ENG_FONT_FAMILY = '"MyEnglishFont", serif';
-
 const LETTER_TEXT_WEIGHT = "150";
 const LETTER_ENG_TEXT_WEIGHT = "400";
-
 const LETTER_TEXT_SIZE_RATIO = 0.01;
 const LETTER_ENG_TEXT_SIZE_RATIO = 0.015;
-
 const LETTER_TEXT_START_OFFSET = 40;
-
 const LETTER_ROOT_OFFSET_SCALE = 0.65;
 const LETTER_ENG_ROOT_OFFSET_SCALE = 0.45;
-
 const LETTER_VERTICAL_SPACING_SCALE = 1.15;
 const LETTER_ENG_VERTICAL_SPACING_SCALE = 1.2;
 
@@ -101,60 +89,97 @@ const BEAD_RADIUS = 8;
 const MAX_BIND_COUNT = 40;
 
 /* =========================
-   사운드 설정 (Web Audio API)
+   사운드 설정 (Web Audio API — iOS 호환)
+   -------------------------------------------------------
+   iOS Safari 핵심 규칙:
+   1. AudioContext 생성 & resume()은 반드시 user gesture
+      동기 콜스택 안에서 호출 (beginPointer 내부)
+   2. mp3 fetch는 앱 시작 시 미리 해두되,
+      decodeAudioData는 context가 running 된 뒤에만 실행
+   3. onended 대신 AudioContext.currentTime 기반 setTimeout으로
+      자동 해제 → iOS Safari onended 불발 버그 우회
 ========================= */
 let audioCtx = null;
 let audioBuffer = null;
-let audioSourceNode = null;
+let audioReady = false;
+let audioDecoding = false;
+let audioRawBuffer = null;
 
-async function loadAudioBuffer() {
+// 앱 시작 시 mp3 바이너리만 미리 fetch (디코딩은 첫 터치 후)
+async function prefetchAudioRaw() {
   try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const res = await fetch("./horse.mp3");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const arrayBuffer = await res.arrayBuffer();
-    audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    audioRawBuffer = await res.arrayBuffer();
   } catch (err) {
-    console.warn("Audio buffer load failed:", err);
+    console.warn("Audio prefetch failed:", err);
   }
 }
 
-function unlockAudio() {
-  if (!audioCtx) return;
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
+// 첫 터치의 동기 콜스택 안에서 호출 → iOS context 잠금 해제
+function createAndResumeAudioContext() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return;
+  }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  } catch (err) {
+    console.warn("AudioContext creation failed:", err);
+  }
+}
+
+// context가 running 상태가 된 뒤 buffer 디코딩
+async function decodeAudioIfReady() {
+  if (audioReady || audioDecoding || !audioCtx || !audioRawBuffer) return;
+  if (audioCtx.state !== "running") return;
+
+  audioDecoding = true;
+  try {
+    // decodeAudioData는 ArrayBuffer를 소비하므로 slice로 복사본 전달
+    audioBuffer = await audioCtx.decodeAudioData(audioRawBuffer.slice(0));
+    audioReady = true;
+  } catch (err) {
+    console.warn("Audio decode failed:", err);
+  } finally {
+    audioDecoding = false;
+  }
+}
+
+let soundEndedHandled = false;
+
+function handleSoundEnded() {
+  if (soundEndedHandled) return;
+  soundEndedHandled = true;
+
+  if (isPointerPhysicallyDown) {
+    mouseDown = false;
+    isPointerPhysicallyDown = false;
   }
 }
 
 function playRibbonSound() {
-  if (!audioCtx || !audioBuffer) return;
+  if (!audioCtx || !audioBuffer || !audioReady) return;
 
   try {
-    // 이전 재생 중인 소스 정리
-    if (audioSourceNode) {
-      try {
-        audioSourceNode.disconnect();
-      } catch (_) {}
-      audioSourceNode = null;
-    }
-
     const source = audioCtx.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(audioCtx.destination);
     source.start(0);
 
-    source.onended = () => {
-      audioSourceNode = null;
-      // hold 후 자동 해제 처리
-      if (isPointerPhysicallyDown) {
-        mouseDown = false;
-        isPointerPhysicallyDown = false;
-      }
-    };
-
-    audioSourceNode = source;
+    // onended는 iOS에서 발화 안 되는 경우가 있어서
+    // duration 기반 setTimeout으로 보조 (먼저 온 쪽이 처리)
+    const safetyMs = (audioBuffer.duration + 0.15) * 1000;
+    setTimeout(handleSoundEnded, safetyMs);
+    source.onended = handleSoundEnded;
   } catch (err) {
     console.warn("Sound play failed:", err);
+    handleSoundEnded();
   }
 }
 
@@ -170,20 +195,32 @@ function forceReleasePointerAfterHoldWhenAudioEnds() {
   pointerMoved = true;
   holdTriggeredAutoRelease = true;
   clearHoldSoundTimer();
-  // 실제 해제는 playRibbonSound()의 source.onended에서 처리
+  // 실제 해제는 handleSoundEnded()에서 처리
 }
 
 function startHoldSoundTimer() {
   clearHoldSoundTimer();
   holdSoundPlayed = false;
   holdTriggeredAutoRelease = false;
+  soundEndedHandled = false; // 매 홀드마다 초기화
 
-  holdSoundTimer = setTimeout(() => {
-    if (mouseDown && isPointerPhysicallyDown && !holdSoundPlayed) {
-      playRibbonSound();
-      holdSoundPlayed = true;
-      forceReleasePointerAfterHoldWhenAudioEnds();
+  holdSoundTimer = setTimeout(async () => {
+    if (!mouseDown || !isPointerPhysicallyDown || holdSoundPlayed) return;
+
+    // context가 아직 suspended면 한 번 더 resume 시도
+    if (audioCtx && audioCtx.state === "suspended") {
+      try {
+        await audioCtx.resume();
+      } catch (_) {}
     }
+    // buffer 디코딩이 아직 안 됐으면 여기서 시도
+    if (!audioReady) {
+      await decodeAudioIfReady();
+    }
+
+    playRibbonSound();
+    holdSoundPlayed = true;
+    forceReleasePointerAfterHoldWhenAudioEnds();
   }, HOLD_SOUND_DELAY);
 }
 
@@ -207,7 +244,6 @@ const TOUCH_TAP_MOVE_THRESHOLD = 16;
 ========================= */
 const POINTER_INFLUENCE_RADIUS = 100;
 const POINTER_FORCE_MULTIPLIER = 27;
-
 const POINTER_SEGMENT_PULL_RADIUS = 70;
 const POINTER_SEGMENT_FALLOFF = 1.8;
 const POINTER_LENGTH_FALLOFF = 0.22;
@@ -280,14 +316,10 @@ function getRandomRibbonColor() {
   const hue = Math.floor(Math.random() * 360);
   const saturation = 65 + Math.random() * 25;
   const lightness = 35 + Math.random() * 20;
-
   return {
     base: `hsl(${hue}, ${saturation}%, ${lightness}%)`,
     mid: `hsl(${hue}, ${saturation}%, ${Math.min(lightness + 12, 82)}%)`,
-    highlight: `hsl(${hue}, ${Math.max(saturation - 10, 30)}%, ${Math.min(
-      lightness + 28,
-      92,
-    )}%)`,
+    highlight: `hsl(${hue}, ${Math.max(saturation - 10, 30)}%, ${Math.min(lightness + 28, 92)}%)`,
   };
 }
 
@@ -311,7 +343,6 @@ function parseCSVLine(line) {
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
     const next = line[i + 1];
-
     if (char === '"') {
       if (inQuotes && next === '"') {
         current += '"';
@@ -326,7 +357,6 @@ function parseCSVLine(line) {
       current += char;
     }
   }
-
   result.push(current);
   return result;
 }
@@ -354,7 +384,6 @@ async function loadSheetRows() {
 
     if (letterIndex === -1) {
       console.warn("CSV header must include 'letter'");
-      console.log("Detected header:", header);
       sheetRows = [];
       selectedLetterRow = null;
       return;
@@ -368,12 +397,10 @@ async function loadSheetRows() {
       }))
       .filter((row) => row.letter);
 
-    if (sheetRows.length > 0) {
-      const randomIndex = Math.floor(Math.random() * sheetRows.length);
-      selectedLetterRow = sheetRows[randomIndex];
-    } else {
-      selectedLetterRow = null;
-    }
+    selectedLetterRow =
+      sheetRows.length > 0
+        ? sheetRows[Math.floor(Math.random() * sheetRows.length)]
+        : null;
   } catch (err) {
     console.error("Failed to load sheet rows:", err);
     sheetRows = [];
@@ -386,14 +413,7 @@ async function loadSheetRows() {
 ========================= */
 function getViewportSize() {
   const vv = window.visualViewport;
-
-  if (vv) {
-    return {
-      width: Math.round(vv.width),
-      height: Math.round(vv.height),
-    };
-  }
-
+  if (vv) return { width: Math.round(vv.width), height: Math.round(vv.height) };
   return {
     width: Math.round(window.innerWidth),
     height: Math.round(window.innerHeight),
@@ -415,23 +435,14 @@ function updateHorseImageRect() {
   const { width: viewWidth, height: viewHeight } = getViewSize();
 
   if (!horseBgLoaded || !horseBgImage.width || !horseBgImage.height) {
-    horseImageRect = {
-      x: 0,
-      y: 0,
-      width: viewWidth,
-      height: viewHeight,
-    };
+    horseImageRect = { x: 0, y: 0, width: viewWidth, height: viewHeight };
     return;
   }
 
   const img = horseBgImage;
   const canvasRatio = viewWidth / viewHeight;
   const imgRatio = img.width / img.height;
-
-  let drawWidth;
-  let drawHeight;
-  let drawX;
-  let drawY;
+  let drawWidth, drawHeight, drawX, drawY;
 
   if (imgRatio > canvasRatio) {
     drawHeight = viewHeight;
@@ -445,12 +456,7 @@ function updateHorseImageRect() {
     drawY = (viewHeight - drawHeight) * 0.5;
   }
 
-  horseImageRect = {
-    x: drawX,
-    y: drawY,
-    width: drawWidth,
-    height: drawHeight,
-  };
+  horseImageRect = { x: drawX, y: drawY, width: drawWidth, height: drawHeight };
 }
 
 /* =========================
@@ -462,7 +468,6 @@ function resizeCanvas() {
 
   canvas.style.width = `${cssWidth}px`;
   canvas.style.height = `${cssHeight}px`;
-
   canvas.width = Math.round(cssWidth * dpr);
   canvas.height = Math.round(cssHeight * dpr);
 
@@ -475,17 +480,14 @@ function resizeCanvas() {
 
 function getLayoutValues() {
   const { width: viewWidth, height: viewHeight } = getViewSize();
-
   const segmentLength = viewWidth / MANE_LENGTH_RATIO;
   const thickLimit = Math.floor((MANE_SEGMENTS + 1) * THICK_PORTION);
   const thickManeLength = thickLimit * segmentLength;
-
   const spineX = horseImageRect.x + horseImageRect.width * SPINE_X_RATIO;
   const topPadding =
     horseImageRect.y + horseImageRect.height * SPINE_TOP_Y_RATIO;
   const bottomY =
     horseImageRect.y + horseImageRect.height * SPINE_BOTTOM_Y_RATIO;
-
   const totalLen = Math.max(0, bottomY - topPadding);
 
   return {
@@ -503,26 +505,17 @@ function getLayoutValues() {
 
 function initManes() {
   manes = [];
-
   const layout = getLayoutValues();
   const spacing = 1.5;
   const maneCount = Math.max(2, Math.floor(layout.totalLen / spacing));
 
   for (let i = 0; i < maneCount; i++) {
     const t = i / (maneCount - 1);
-
     const x = layout.spineX;
     const y = layout.topPadding + t * layout.totalLen;
-
-    const dirX = 1;
-    const dirY = 0;
-
     const jitterX = (Math.random() - 0.5) * MANE_ROOT_JITTER;
     const jitterY = (Math.random() - 0.5) * MANE_ROOT_JITTER;
-
-    manes.push(
-      new ManeStrand(x + jitterX, y + jitterY, dirX, dirY, i, maneCount),
-    );
+    manes.push(new ManeStrand(x + jitterX, y + jitterY, 1, 0, i, maneCount));
   }
 }
 
@@ -539,7 +532,6 @@ class ManeStrand {
       viewWidth *
       (MANE_LENGTH_MIN_RATIO +
         Math.random() * (MANE_LENGTH_MAX_RATIO - MANE_LENGTH_MIN_RATIO));
-
     this.segmentLength = randomTotalLength / MANE_SEGMENTS;
 
     this.points = [];
@@ -553,14 +545,7 @@ class ManeStrand {
     for (let i = 0; i <= this.segments; i++) {
       const px = x + i * this.segmentLength * dirX;
       const py = y + i * this.segmentLength * dirY;
-
-      this.points.push({
-        x: px,
-        y: py,
-        baseX: px,
-        baseY: py,
-      });
-
+      this.points.push({ x: px, y: py, baseX: px, baseY: py });
       this.velocities.push({ x: 0, y: 0 });
     }
   }
@@ -570,10 +555,7 @@ class ManeStrand {
       .map((binding) => {
         const ribbon = ribbons.find((r) => r.id === binding.ribbonId);
         if (!ribbon) return null;
-        return {
-          ribbon,
-          segmentIndex: binding.segmentIndex,
-        };
+        return { ribbon, segmentIndex: binding.segmentIndex };
       })
       .filter(Boolean);
   }
@@ -595,7 +577,6 @@ class ManeStrand {
   update(mouseX, mouseY, mouseDown) {
     this.points[0].x = this.points[0].baseX;
     this.points[0].y = this.points[0].baseY;
-
     this.windPhase += this.windSpeed;
 
     if (mouseDown) {
@@ -606,7 +587,6 @@ class ManeStrand {
         const dx = mouseX - this.points[i].x;
         const dy = mouseY - this.points[i].y;
         const dist = Math.hypot(dx, dy);
-
         if (dist < closestDist) {
           closestDist = dist;
           closestSegmentIndex = i;
@@ -630,19 +610,16 @@ class ManeStrand {
           const dx = mouseX - this.points[i].x;
           const dy = mouseY - this.points[i].y;
           const dist = Math.hypot(dx, dy) || 0.0001;
-
           if (dist > POINTER_SEGMENT_PULL_RADIUS) continue;
 
           const segmentWeight = Math.pow(
             Math.max(0, 1 - segmentGap / (POINTER_MAX_AFFECTED_SEGMENTS + 1)),
             POINTER_SEGMENT_FALLOFF,
           );
-
           const alongWeight = Math.max(
             0.2,
             1 - (i / (this.points.length - 1)) * POINTER_LENGTH_FALLOFF,
           );
-
           const radialWeight = 1 - dist / POINTER_SEGMENT_PULL_RADIUS;
           const force =
             radialWeight *
@@ -662,10 +639,8 @@ class ManeStrand {
       this.velocities[i].y += 0.15;
 
       const windOsc = Math.sin(this.windPhase + i * 0.3);
-
       this.velocities[i].x += WIND_DIRECTION_X * WIND_STRENGTH;
       this.velocities[i].y += WIND_DIRECTION_Y * WIND_STRENGTH;
-
       this.velocities[i].x += windOsc * WIND_WAVE_STRENGTH;
       this.velocities[i].y += windOsc * WIND_WAVE_STRENGTH * 0.45;
 
@@ -678,7 +653,6 @@ class ManeStrand {
 
       const bindingAtPoint = bindings.find((b) => b.segmentIndex === i);
       const returnStrength = bindingAtPoint ? 0 : 0.02;
-
       this.velocities[i].x +=
         (this.points[i].baseX - this.points[i].x) * returnStrength;
       this.velocities[i].y +=
@@ -686,10 +660,8 @@ class ManeStrand {
 
       if (bindingAtPoint) {
         const targetRibbon = bindingAtPoint.ribbon;
-
         this.velocities[i].x *= 0.35;
         this.velocities[i].y *= 0.35;
-
         this.points[i].x +=
           (targetRibbon.x - this.points[i].x) * RIBBON_SNAP_STRENGTH;
         this.points[i].y +=
@@ -698,7 +670,6 @@ class ManeStrand {
 
       this.points[i].x += this.velocities[i].x;
       this.points[i].y += this.velocities[i].y;
-
       this.velocities[i].x *= 0.52;
       this.velocities[i].y *= 0.52;
     }
@@ -718,7 +689,6 @@ class ManeStrand {
         const dist = Math.hypot(dx, dy) || 0.0001;
         const diff = this.segmentLength - dist;
         const percent = diff / dist;
-
         const offsetX = dx * percent * 0.5;
         const offsetY = dy * percent * 0.5;
 
@@ -726,16 +696,13 @@ class ManeStrand {
           this.points[i - 1].x -= offsetX;
           this.points[i - 1].y -= offsetY;
         }
-
         this.points[i].x += offsetX;
         this.points[i].y += offsetY;
       }
     }
 
     this.touchStrength *= 0.95;
-    if (this.touchStrength < 0.01) {
-      this.touched = false;
-    }
+    if (this.touchStrength < 0.01) this.touched = false;
   }
 
   draw(growthProgress = 1) {
@@ -746,25 +713,16 @@ class ManeStrand {
     const fullSegments = Math.floor(visibleLength / this.segmentLength);
     const partialT = visibleLength / this.segmentLength - fullSegments;
 
-    const visiblePoints = [];
-    visiblePoints.push({
-      x: this.points[0].x,
-      y: this.points[0].y,
-    });
-
+    const visiblePoints = [{ x: this.points[0].x, y: this.points[0].y }];
     const maxWholeIndex = Math.min(fullSegments, this.segments);
 
     for (let i = 1; i <= maxWholeIndex; i++) {
-      visiblePoints.push({
-        x: this.points[i].x,
-        y: this.points[i].y,
-      });
+      visiblePoints.push({ x: this.points[i].x, y: this.points[i].y });
     }
 
     if (maxWholeIndex < this.segments && partialT > 0) {
       const a = this.points[maxWholeIndex];
       const b = this.points[maxWholeIndex + 1];
-
       visiblePoints.push({
         x: a.x + (b.x - a.x) * partialT,
         y: a.y + (b.y - a.y) * partialT,
@@ -827,34 +785,26 @@ function setRootTextStyle(type = "ko") {
     ctx.font = `${LETTER_TEXT_WEIGHT} ${getLetterFontSize()}px ${LETTER_TEXT_FONT_FAMILY}`;
     ctx.fillStyle = LETTER_TEXT_COLOR;
   }
-
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 }
 
 function measureRootText(text, type = "ko") {
   setRootTextStyle(type);
-
   const widths = [];
   let total = 0;
-
   for (const char of text) {
     const width = ctx.measureText(char).width;
     widths.push(width);
     total += width;
   }
-
   return { widths, total };
 }
 
 function getPointOnRootLine(distanceFromTop) {
   const layout = getLayoutValues();
   const d = Math.max(0, Math.min(distanceFromTop, layout.totalLen));
-
-  return {
-    x: layout.spineX,
-    y: layout.topPadding + d,
-  };
+  return { x: layout.spineX, y: layout.topPadding + d };
 }
 
 function drawTextAlongRootCentered(text, type = "ko") {
@@ -863,51 +813,41 @@ function drawTextAlongRootCentered(text, type = "ko") {
 
   const layout = getLayoutValues();
   const measure = measureRootText(content, type);
-
   const offsetScale =
     type === "eng" ? LETTER_ENG_ROOT_OFFSET_SCALE : LETTER_ROOT_OFFSET_SCALE;
-
   const spacingScale =
     type === "eng"
       ? LETTER_ENG_VERTICAL_SPACING_SCALE
       : LETTER_VERTICAL_SPACING_SCALE;
-
   const rootOffsetX = layout.thickManeLength * offsetScale;
-
   const steps = measure.widths.map((rawWidth) =>
     Math.max(rawWidth * spacingScale, 8),
   );
-
   const totalTextLength = steps.reduce((sum, step) => sum + step, 0);
-
   let cursor = (layout.totalLen + totalTextLength) / 2;
 
   for (let i = 0; i < content.length; i++) {
     const char = content[i];
     const step = steps[i];
     const charCenter = cursor - step / 2;
-
     if (charCenter <= 0 || charCenter >= layout.totalLen) {
       cursor -= step;
       continue;
     }
 
     const p = getPointOnRootLine(charCenter);
-
     ctx.save();
     ctx.translate(p.x + rootOffsetX, p.y);
     ctx.rotate(-Math.PI / 2);
     setRootTextStyle(type);
     ctx.fillText(char, 0, 0);
     ctx.restore();
-
     cursor -= step;
   }
 }
 
 function drawSelectedLetterOnSpine(alpha = 1) {
   if (!selectedLetterRow || alpha <= 0) return;
-
   ctx.save();
   ctx.globalAlpha = alpha;
   drawTextAlongRootCentered(selectedLetterRow.letter || "", "ko");
@@ -917,9 +857,7 @@ function drawSelectedLetterOnSpine(alpha = 1) {
 
 function drawCornerText(alpha = 1) {
   if (!CORNER_TEXT || alpha <= 0) return;
-
   const { height: viewHeight } = getViewSize();
-
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `${CORNER_TEXT_WEIGHT} ${CORNER_TEXT_SIZE}px ${CORNER_TEXT_FONT_FAMILY}`;
@@ -935,14 +873,10 @@ function drawCornerText(alpha = 1) {
 ========================= */
 function drawHorseBackground() {
   const { width: viewWidth, height: viewHeight } = getViewSize();
-
   ctx.fillStyle = BG_COLOR;
   ctx.fillRect(0, 0, viewWidth, viewHeight);
-
   if (!horseBgLoaded) return;
-
   updateHorseImageRect();
-
   ctx.save();
   ctx.drawImage(
     horseBgImage,
@@ -951,7 +885,6 @@ function drawHorseBackground() {
     horseImageRect.width,
     horseImageRect.height,
   );
-
   ctx.fillStyle = "rgba(255,255,255,0.04)";
   ctx.fillRect(0, 0, viewWidth, viewHeight);
   ctx.restore();
@@ -967,23 +900,19 @@ function createRibbon(x, y) {
   manes.forEach((mane) => {
     const root = mane.points[0];
     const rootDistY = Math.abs(root.baseY - y);
-
     if (rootDistY > RIBBON_CAPTURE_RADIUS) return;
 
     const dxFromRoot = x - root.baseX;
     const estimatedIndex = Math.round(dxFromRoot / mane.segmentLength);
-
     const segmentIndex = Math.max(
       1,
       Math.min(mane.points.length - 1, estimatedIndex),
     );
-
     if (mane.isSegmentBound(segmentIndex)) return;
 
     const point = mane.points[segmentIndex];
     const pointDist = Math.hypot(point.x - x, point.y - y);
     const xDist = Math.abs(point.baseX - x);
-
     if (pointDist > RIBBON_CAPTURE_RADIUS * 1.8) return;
     if (xDist > mane.segmentLength * 1.6) return;
 
@@ -995,18 +924,10 @@ function createRibbon(x, y) {
   });
 
   if (candidateBindings.length === 0) return;
-
   candidateBindings.sort((a, b) => a.dist - b.dist);
 
-  const ribbon = {
-    id,
-    x,
-    y,
-    color: getRandomRibbonColor(),
-  };
-
+  const ribbon = { id, x, y, color: getRandomRibbonColor() };
   ribbons.push(ribbon);
-
   candidateBindings
     .slice(0, MAX_BIND_COUNT)
     .forEach(({ mane, segmentIndex }) => {
@@ -1022,7 +943,6 @@ function removeRibbon(ribbonId) {
 function findRibbonAtPoint(x, y) {
   let hitRibbon = null;
   let bestDist = Infinity;
-
   ribbons.forEach((ribbon) => {
     const dist = Math.hypot(x - ribbon.x, y - ribbon.y);
     if (dist < RIBBON_TOGGLE_RADIUS && dist < bestDist) {
@@ -1030,7 +950,6 @@ function findRibbonAtPoint(x, y) {
       hitRibbon = ribbon;
     }
   });
-
   return hitRibbon;
 }
 
@@ -1049,7 +968,6 @@ function drawRibbon(ribbon) {
     0,
     BEAD_RADIUS,
   );
-
   beadGradient.addColorStop(0, ribbon.color.highlight);
   beadGradient.addColorStop(0.22, ribbon.color.mid);
   beadGradient.addColorStop(0.5, ribbon.color.base);
@@ -1059,7 +977,6 @@ function drawRibbon(ribbon) {
   ctx.arc(0, 0, BEAD_RADIUS, 0, Math.PI * 2);
   ctx.fillStyle = beadGradient;
   ctx.fill();
-
   ctx.restore();
 }
 
@@ -1069,12 +986,10 @@ function drawRibbons() {
 
 function handleBindTap(x, y) {
   const existingRibbon = findRibbonAtPoint(x, y);
-
   if (existingRibbon) {
     removeRibbon(existingRibbon.id);
     return;
   }
-
   createRibbon(x, y);
 }
 
@@ -1082,13 +997,16 @@ function handleBindTap(x, y) {
    포인터 입력 처리
 ========================= */
 function beginPointer(x, y) {
-  unlockAudio();
+  // ★ iOS 필수: user gesture 동기 콜스택 안에서 AudioContext 생성/resume
+  createAndResumeAudioContext();
+
+  // context가 running 상태면 buffer 디코딩 시작 (비동기, 블로킹 없음)
+  decodeAudioIfReady();
 
   mouseX = x;
   mouseY = y;
   mouseDown = true;
   isPointerPhysicallyDown = true;
-
   pointerStartX = x;
   pointerStartY = y;
   pointerCurrentX = x;
@@ -1105,7 +1023,6 @@ function movePointer(x, y) {
   mouseY = y;
   pointerCurrentX = x;
   pointerCurrentY = y;
-
   if (
     Math.hypot(
       pointerCurrentX - pointerStartX,
@@ -1121,7 +1038,6 @@ function endPointer(x, y, isTouch = false) {
   mouseY = y;
   pointerCurrentX = x;
   pointerCurrentY = y;
-
   isPointerPhysicallyDown = false;
   mouseDown = false;
 
@@ -1136,20 +1052,16 @@ function endPointer(x, y, isTouch = false) {
     pointerCurrentX - pointerStartX,
     pointerCurrentY - pointerStartY,
   );
-
   const moveThreshold = isTouch
     ? TOUCH_TAP_MOVE_THRESHOLD
     : CLICK_MOVE_THRESHOLD;
   const timeThreshold = isTouch
     ? TOUCH_TAP_TIME_THRESHOLD
     : CLICK_TIME_THRESHOLD;
-
   const isClick =
     !pointerMoved && dist <= moveThreshold && duration <= timeThreshold;
 
-  if (isClick) {
-    handleBindTap(x, y);
-  }
+  if (isClick) handleBindTap(x, y);
 
   clearHoldSoundTimer();
 }
@@ -1163,18 +1075,12 @@ function cancelPointer() {
 
 function getCanvasPointFromMouseEvent(e) {
   const rect = canvas.getBoundingClientRect();
-  return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top,
-  };
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 }
 
 function getCanvasPointFromTouch(touch) {
   const rect = canvas.getBoundingClientRect();
-  return {
-    x: touch.clientX - rect.left,
-    y: touch.clientY - rect.top,
-  };
+  return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
 }
 
 /* =========================
@@ -1182,10 +1088,8 @@ function getCanvasPointFromTouch(touch) {
 ========================= */
 canvas.addEventListener("mousemove", (e) => {
   const { x, y } = getCanvasPointFromMouseEvent(e);
-
-  if (mouseDown) {
-    movePointer(x, y);
-  } else {
+  if (mouseDown) movePointer(x, y);
+  else {
     mouseX = x;
     mouseY = y;
   }
@@ -1250,7 +1154,6 @@ function animate() {
   const textAlpha = getTextIntroAlpha();
 
   drawHorseBackground();
-
   drawSelectedLetterOnSpine(textAlpha);
   drawCornerText(textAlpha);
 
@@ -1281,7 +1184,6 @@ async function init() {
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("orientationchange", resizeCanvas);
-
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", resizeCanvas);
   }
@@ -1292,8 +1194,8 @@ async function init() {
 
   drawHorseBackground();
 
-  // 오디오 버퍼 미리 로드 및 디코딩 (메인 스레드 블로킹 방지)
-  await loadAudioBuffer();
+  // mp3 바이너리만 미리 fetch (디코딩은 첫 터치 후 — iOS 정책 준수)
+  await prefetchAudioRaw();
 
   await loadSheetRows();
 
